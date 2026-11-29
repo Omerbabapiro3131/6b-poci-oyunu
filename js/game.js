@@ -304,7 +304,7 @@ function giveUp() {
   SFX.stopAll();
   if (wasHit) recordLocalRun(d, c);
   goMenu();
-  SFX.play('dikidis', { volume: 0.9 });
+  SFX.play('hickirik', { volume: 0.9 });
   if (wasHit) globalAfterRun(d, c);
 }
 
@@ -722,7 +722,7 @@ function hit(o) {
   }
   endPower();
   stopYavSnd();
-  deathSnd = SFX.play('dikidis', { volume: 0.85 });
+  deathSnd = SFX.play('hickirik', { volume: 0.85 });
   buzz(200);
   SFX.effect('crash');
   updateHud();
@@ -2721,7 +2721,7 @@ function startBeat(o) {
   }
   toggleHud(false);
   SFX.stopAll();
-  deathSnd = SFX.play('dikidis', { volume: 0.85 });
+  deathSnd = SFX.play('hickirik', { volume: 0.85 });
   SFX.effect('seyit');
   flash = 1;
   shake = 1.4;
