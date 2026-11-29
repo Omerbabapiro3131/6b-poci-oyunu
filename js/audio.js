@@ -5,7 +5,7 @@ const SFX = (() => {
     ders: 'assets/audio/rockstarbradar.mp3',
     jole: 'assets/audio/jole_music.mp3',
     alo: 'assets/audio/nefes_kahkaha.mp3',
-    hickirik: 'assets/audio/hickirik.mp3',
+    hickirik: 'assets/audio/hickirik.mp3?v=2',
     infazScare: 'assets/audio/infaz-jumpscare.mp3',
     yavuz: 'assets/audio/yavuz.mp3',
     music1: 'assets/audio/music1.mp3',
