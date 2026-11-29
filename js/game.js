@@ -4,7 +4,7 @@
 const W = 941, H = 1672, HOR = 385, VP = 470, K = 5;
 const MODE_TIME = 10, OFFER_TIME = 4;
 const YAV_TIME = 30, YAV_CHANCE = 0.025;
-const EMIR_PRAYER_TIME = 10, EMIR_BOOST_TIME = 6;
+const EMIR_PRAYER_TIME = 10, EMIR_BOOST_TIME = 10;
 const REV_TIME = 10, REV_SLOW = 0.6;            // Mustafa Eymen: ters kontrol süresi, yavaşlama çarpanı
 const NIYAZI_PUSH = 1000, BUMP_TIME = 1.8;
 const KORE_TIME = 20, KORE_SPEED = 1.3, KORE_HEART_TIME = 1.8;          // Cemre Beren: Kore modu süresi, zor mod hız çarpanı, kalp animasyonu
