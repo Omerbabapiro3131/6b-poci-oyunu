@@ -157,3 +157,8 @@ body.mode-board #hud.on ~ #touch{display:flex}
 .char-info b{font-size:2.8cqh;color:#fff;line-height:1.15}
 .char-info small{font-size:1.7cqh;color:#9fb3e0;line-height:1.35}
 .char-action{grid-column:2;width:100%!important;height:4.8cqh!important;font-size:2cqh!important}
+
+/* ---------- yılbaşı güncellemesi ---------- */
+.logo{text-shadow:0 .6cqh 0 #a86d00,0 0 4cqh rgba(255,196,46,.55),0 -.5cqh 0 rgba(255,255,255,.9)}
+.xmas-tag{margin-top:.6cqh;font-size:2.3cqh;color:#fff;letter-spacing:.14em;background:linear-gradient(90deg,#c8202f,#1f8a4c);border:.25cqh solid #fff;border-radius:99px;padding:.7cqh 4cqw;text-shadow:0 .2cqh 0 rgba(0,0,0,.5);box-shadow:0 0 3cqh rgba(255,255,255,.35);animation:xglow 2.2s ease-in-out infinite}
+@keyframes xglow{0%,100%{box-shadow:0 0 2cqh rgba(255,255,255,.25)}50%{box-shadow:0 0 4.5cqh rgba(255,255,255,.6)}}
