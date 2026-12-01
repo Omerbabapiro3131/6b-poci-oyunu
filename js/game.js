@@ -7,21 +7,22 @@ const YAV_TIME = 30, YAV_CHANCE = 0.025;
 const EMIR_PRAYER_TIME = 10, EMIR_BOOST_TIME = 10;
 const REV_TIME = 10, REV_SLOW = 0.6;            // Mustafa Eymen: ters kontrol süresi, yavaşlama çarpanı
 const NIYAZI_PUSH = 1000, BUMP_TIME = 1.8;
-const KORE_TIME = 20, KORE_SPEED = 1.3, KORE_HEART_TIME = 1.8;          // Cemre Beren: Kore modu süresi, zor mod hız çarpanı, kalp animasyonu
-const FOG_TIME = 7, SPEEDUP_TIME = 7, STUN_TIME = 1.8, SHIELD_TIME = 20;   // Ezra sis, Kutay hızlanma, Muhammed Ali sersemletme, Buğlem kalkan süresi
+const KORE_TIME = 15, KORE_SPEED = 1.3, KORE_HEART_TIME = 1.8;          // Cemre Beren: Kore modu süresi, zor mod hız çarpanı, kalp animasyonu
+const FOG_TIME = 7, SPEEDUP_TIME = 7, STUN_TIME = 1.8, SHIELD_TIME = 20;   // Ezra sis, Kutay hızlanma, Merve Mina sersemletme, Buğlem kalkan süresi
 const BUGRA_STEAL = 250, ELIF_GIVE = 250;                                     // Ahmet Buğra'nın çaldığı / Elif İrem'in verdiği 6/B (o anki koşunun parasından)
-const RARE_LIST = ['niyazi', 'mustafa', 'buglem', 'elif', 'ezra', 'kutay', 'bugra', 'muhammed', 'cemre'];   // Yavuz/Emir dışındaki nadir karakterler (her biri YAV_CHANCE)
+const RARE_LIST = ['niyazi', 'mustafa', 'buglem', 'elif', 'ezra', 'kutay', 'bugra', 'merve', 'cemre'];   // Yavuz/Emir dışındaki nadir karakterler (her biri YAV_CHANCE)
 const RARE_DEF = {
-  buglem: 'BUĞLEM', elif: 'ELİF İREM', ezra: 'EZRA ZEREN', kutay: 'KUTAY', bugra: 'AHMET BUĞRA', muhammed: 'MUHAMMED ALİ', cemre: 'CEMRE BEREN'
+  buglem: 'BUĞLEM', elif: 'ELİF İREM', ezra: 'EZRA ZEREN', kutay: 'KUTAY', bugra: 'AHMET BUĞRA', merve: 'MERVE MİNA', cemre: 'CEMRE BEREN'
 };      // Niyazi: geri itme (m) ve animasyon süresi
 const JUMP_H = 260, JUMP_LEN = 0.72, YAV_JUMP_H = 640, YAV_JUMP_LEN = 0.98;
-const BOSS_EVERY = 6000, BOSS_HP = 5, BOSS_LIVES = 3, BOSS_REWARD = 30;
+const BOSS_EVERY = 6000, BOSS_HP = 7, BOSS_LIVES = 3, BOSS_REWARD = 60;
 const BOSS_FEET = 860, BOSS_H = 560;
 const cv = document.getElementById('c');
 const g = cv.getContext('2d');
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = a => a[Math.floor(Math.random() * a.length)];
+const XMAS = true;                                        // YILBAŞI GÜNCELLEMESİ: kar, yılbaşı ağaçları, Noel Baba kızağı, şapka...
 
 if (!CanvasRenderingContext2D.prototype.roundRect) {
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
@@ -165,7 +166,7 @@ const TYPES = {
   ezra: { h: 340, pw: 'rare', avatar: 'ezra' },
   kutay: { h: 340, pw: 'rare', avatar: 'kutay' },
   bugra: { h: 340, pw: 'rare', avatar: 'bugra' },
-  muhammed: { h: 340, pw: 'rare', avatar: 'muhammed' },
+  merve: { h: 340, pw: 'rare', avatar: 'merve' },
   cemre: { h: 340, pw: 'rare', avatar: 'cemre' },
   borb: { h: 130, pw: 'borb' },
   asma: { h: 120, hang: true },
@@ -270,6 +271,7 @@ function startRun() {
   toggleHud(true);
   chase = { t: 0 };
   updateHud();
+  if (XMAS) flashMessage('MUTLU YILLAR! KAR YAĞIYOR');
 }
 
 function stopGameAudio() {
@@ -511,10 +513,10 @@ function pickRare(ty) {
     flashMessage('ELİF İREM +' + ELIF_GIVE + ' 6/B VERDİ!');
     SFX.effect('pickup');
     spawnBurst(laneX(px, p), p.y - 120 * p.sc, 16, ['#ffd23f', '#fff6c0', '#ff9d00'], 560, 900);
-  } else if (ty === 'muhammed') {                          // kötü: yumruk, 1,8 sn sersemletir (kontroller kilitli)
+  } else if (ty === 'merve') {                             // kötü: sersemletir, 1,8 sn (kontroller kilitli)
     stunT = STUN_TIME;
     shake = 1;
-    flashMessage('MUHAMMED ALİ YUMRUK ATTI!');
+    flashMessage('MERVE MİNA SERSEMLETTİ!');
     SFX.effect('smash');
     buzz(120);
     spawnBurst(laneX(px, p), p.y - 170 * p.sc, 14, ['#ffffff', '#ffd23f', '#ff6b6b'], 600, 1100);
@@ -531,7 +533,7 @@ function pickRare(ty) {
     flashMessage('AHMET BUĞRA -' + BUGRA_STEAL + ' 6/B ALDI!' + (coins < 0 ? ' PARAN EKSİDE!' : ''));
     SFX.effect('smash');
     shake = Math.max(shake, 0.5);
-  } else if (ty === 'cemre') {                             // Kore kalbi: 20 sn Kore modu (beyaz atmosfer, her yerde bayrak, daha zor)
+  } else if (ty === 'cemre') {                             // Kore kalbi: 15 sn Kore modu (beyaz atmosfer, her yerde bayrak, daha zor)
     pickCemre();
   } else if (ty === 'kutay') {                             // karışık: 7 sn %45 hız
     speedT = SPEEDUP_TIME;
@@ -581,11 +583,11 @@ function seedHouses() {
   houses = [];
   for (let d = 6; d < 48; d += 9) addHousePair(d + Math.random() * 3, 0);
 }
-function throwFromBalcony(hs) {
+function throwFromBalcony(hs) {   // (yılbaşı: ağacın tepesinden atar)
   const free = [-1, 0, 1].filter(L => !objs.some(o => !o.dead && o.lane === L && Math.abs(o.d - (hs.d - 12)) < 5));
   const lane = rnd(free.length ? free : [-1, 0, 1]);
   const ty = Math.random() < 0.7 ? rnd(['kitap', 'teneke', 'sise']) : 'emir';   // %70 çöp, %30 Emir
-  objs.push({ ty, lane, d: hs.d, d0: hs.d, air: 1, aird: 12, side: hs.side, spin: Math.random() * 6.28, lift0: 390 * hs.hm });
+  objs.push({ ty, lane, d: hs.d, d0: hs.d, air: 1, aird: 12, side: hs.side, spin: Math.random() * 6.28, lift0: 500 * hs.hm });
   SFX.effect('whoosh');
 }
 function landThrown(o) {
@@ -607,7 +609,7 @@ function updateHouses(dt, sp) {
     hs.d -= sp * dt;
     if (!hs.ahmet || hs.done) continue;
     hs.t += dt;
-    if (!hs.hello && hs.t > 0.45) { hs.hello = true; flashMessage('AHMET DENİZ BALKONDA!'); }
+    if (!hs.hello && hs.t > 0.45) { hs.hello = true; flashMessage(XMAS ? 'AHMET DENİZ AĞACA ÇIKTI!' : 'AHMET DENİZ BALKONDA!'); }
     if (!hs.thrown && hs.t > 0.8) { hs.thrown = true; throwFromBalcony(hs); }
     if (hs.t > 2.5) hs.done = true;
   }
@@ -1172,6 +1174,7 @@ function drawWorld() {
   shade.addColorStop(1, 'rgba(3,6,12,.6)');
   g.fillStyle = shade;
   g.fillRect(0, 0, W, H);
+  if (XMAS) { g.fillStyle = 'rgba(165,198,245,.17)'; g.fillRect(0, 0, W, H); }
 
   const vig = g.createRadialGradient(W / 2, H * 0.2, H * 0.06, W / 2, H * 0.5, H * 0.8);
   vig.addColorStop(0, 'rgba(0,0,0,0)');
@@ -1188,6 +1191,13 @@ function drawWorld() {
   ground.addColorStop(1, 'rgba(5,8,16,.5)');
   g.fillStyle = ground;
   g.fillRect(0, HOR, W, H - HOR);
+  if (XMAS) {                                                // her yer kar
+    const sg = g.createLinearGradient(0, HOR, 0, H);
+    sg.addColorStop(0, 'rgba(228,240,255,.5)');
+    sg.addColorStop(1, 'rgba(240,247,255,.92)');
+    g.fillStyle = sg;
+    g.fillRect(0, HOR, W, H - HOR);
+  }
 
   g.beginPath();
   g.moveTo(VP - topHalf, HOR);
@@ -1196,13 +1206,19 @@ function drawWorld() {
   g.lineTo(VP - botHalf, H);
   g.closePath();
   const road = g.createLinearGradient(0, HOR, 0, H);
-  road.addColorStop(0, 'rgba(46,52,70,.5)');
-  road.addColorStop(0.25, 'rgba(35,41,58,.8)');
-  road.addColorStop(1, 'rgba(20,25,38,.94)');
+  if (XMAS) {
+    road.addColorStop(0, 'rgba(196,212,238,.78)');
+    road.addColorStop(0.25, 'rgba(178,196,226,.9)');
+    road.addColorStop(1, 'rgba(146,168,206,.96)');
+  } else {
+    road.addColorStop(0, 'rgba(46,52,70,.5)');
+    road.addColorStop(0.25, 'rgba(35,41,58,.8)');
+    road.addColorStop(1, 'rgba(20,25,38,.94)');
+  }
   g.fillStyle = road;
   g.fill();
 
-  g.strokeStyle = '#8b93a8';
+  g.strokeStyle = XMAS ? '#f4f8ff' : '#8b93a8';
   g.lineWidth = 9;
   for (const side of [-1, 1]) {
     g.beginPath();
@@ -1210,8 +1226,9 @@ function drawWorld() {
     g.lineTo(VP + side * botHalf, H);
     g.stroke();
   }
+  if (XMAS) drawCandyEdge(off);
 
-  g.fillStyle = 'rgba(255,255,255,.5)';
+  g.fillStyle = XMAS ? 'rgba(70,92,140,.42)' : 'rgba(255,255,255,.5)';
   for (const side of [-1, 1]) {
     for (let k = 0; k < 34; k++) {
       const d0 = k * 2.4 - (off % 2.4);
@@ -1230,7 +1247,144 @@ function drawWorld() {
       g.fill();
     }
   }
+  if (XMAS && koreT <= 0) { drawXmasSide(off); drawSleigh(); }
   if (koreT > 0) drawKoreWorld(topHalf, botHalf, off);
+}
+
+/* ---------- YILBAŞI: kar, şeker bastonu, kızak, şapka ---------- */
+const SNOW = [];
+for (let i = 0; i < 150; i++) SNOW.push({ x: Math.random() * W, y: Math.random() * H, z: Math.random(), ph: Math.random() * 6.28 });
+function drawSnow(dt) {
+  if (!XMAS) return;
+  g.save();
+  const fv = g.createRadialGradient(W / 2, H / 2, H * 0.34, W / 2, H / 2, H * 0.76);
+  fv.addColorStop(0, 'rgba(210,228,255,0)');
+  fv.addColorStop(1, 'rgba(210,228,255,.24)');
+  g.fillStyle = fv;
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = '#ffffff';
+  for (const f of SNOW) {
+    f.y += (60 + f.z * 190) * dt;
+    f.x += (Math.sin(t * 0.8 + f.ph) * 28 * (0.4 + f.z) + 18) * dt;
+    if (f.y > H + 10) { f.y = -10; f.x = Math.random() * W; }
+    if (f.x > W + 10) f.x = -10;
+    if (f.x < -10) f.x = W + 10;
+    g.globalAlpha = 0.45 + f.z * 0.5;
+    g.beginPath();
+    g.arc(f.x, f.y, 1.6 + f.z * 4.2, 0, 7);
+    g.fill();
+  }
+  g.restore();
+}
+function drawCandyEdge(off) {                                // yol kenarı: kırmızı-beyaz şeker çizgisi
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 40; k++) {
+      const d0 = k * 1.2 - (off % 2.4), d1 = d0 + 1.2;
+      if (d0 < -4.5) continue;
+      const a = proj(d0), b = proj(d1);
+      if (a.y < HOR || b.y > H + 60) continue;
+      const xa = VP + side * (2 / 3) * a.h, xb = VP + side * (2 / 3) * b.h;
+      const wa = 2 + 7 * a.s, wb = 2 + 7 * b.s;
+      g.fillStyle = k % 2 ? '#e8323c' : '#ffffff';
+      g.beginPath();
+      g.moveTo(xa - wa, a.y); g.lineTo(xa + wa, a.y); g.lineTo(xb + wb, b.y); g.lineTo(xb - wb, b.y);
+      g.closePath(); g.fill();
+    }
+  }
+}
+function drawXmasSide(off) {                                 // yol kenarında şeker bastonları + kar yığınları
+  const sp = 6;
+  for (let k = 9; k >= 0; k--) {
+    const d = k * sp - (off % sp);
+    if (d < 0.4) continue;
+    const p = proj(d);
+    if (p.y < HOR + 4) continue;
+    const far = clamp((p.y - HOR) / 60, 0, 1);
+    for (const side of [-1, 1]) {
+      const x0 = VP + side * 0.84 * p.h, ph = 300 * p.sc, lw = Math.max(2, 17 * p.sc);
+      g.save();
+      g.globalAlpha = far;
+      g.fillStyle = 'rgba(246,250,255,.96)';
+      g.beginPath(); g.ellipse(x0, p.y, 100 * p.sc * 1.1, 24 * p.sc, 0, 0, 7); g.fill();
+      g.lineCap = 'butt';
+      g.lineWidth = lw;
+      for (let j = 0; j < 8; j++) {
+        g.strokeStyle = j % 2 ? '#ffffff' : '#e8323c';
+        g.beginPath(); g.moveTo(x0, p.y - ph * j / 8); g.lineTo(x0, p.y - ph * (j + 1) / 8); g.stroke();
+      }
+      const hr = ph * 0.11;
+      g.strokeStyle = '#e8323c';
+      g.beginPath(); g.arc(x0 - side * hr, p.y - ph, hr, side < 0 ? Math.PI : 0, side < 0 ? 0 : Math.PI, side < 0 ? true : false);
+      g.stroke();
+      g.restore();
+    }
+  }
+}
+function drawSleigh() {                                      // gökyüzünde Noel Baba'nın kızağı
+  if (st !== 'play' && st !== 'menu' && st !== 'pause') return;
+  const u = (t % 28) / 8;
+  if (u > 1) return;
+  const x = W + 300 - u * (W + 700), y = 300 + Math.sin(t * 2.2) * 14;
+  g.save();
+  g.translate(x, y);
+  g.scale(0.82, 0.82);
+  g.shadowColor = 'rgba(255,230,150,.8)';
+  g.shadowBlur = 24;
+  const leg = Math.sin(t * 9) * 8;
+  for (const rx of [-300, -215]) {                           // 2 ren geyiği (sola uçuyor)
+    g.fillStyle = '#8a5a35';
+    g.beginPath(); g.ellipse(rx, 0, 46, 22, 0, 0, 7); g.fill();
+    g.beginPath(); g.arc(rx - 46, -20, 16, 0, 7); g.fill();
+    g.strokeStyle = '#6a4226'; g.lineWidth = 6; g.lineCap = 'round';
+    for (const [lx, ph] of [[-26, 0], [-10, 1], [14, 0], [30, 1]]) {
+      g.beginPath(); g.moveTo(rx + lx, 16); g.lineTo(rx + lx + (ph ? leg : -leg), 44); g.stroke();
+    }
+    g.strokeStyle = '#d9c7a0'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(rx - 50, -34); g.lineTo(rx - 58, -62); g.lineTo(rx - 44, -58); g.moveTo(rx - 58, -62); g.lineTo(rx - 70, -56); g.stroke();
+    g.fillStyle = rx === -300 ? '#ff2a2a' : '#8a5a35';
+    g.beginPath(); g.arc(rx - 61, -18, rx === -300 ? 7 : 5, 0, 7); g.fill();
+  }
+  g.strokeStyle = '#d9b34a'; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(-170, -4); g.lineTo(-215 + 46, -2); g.moveTo(-254, -2); g.lineTo(-60, -10); g.stroke();
+  g.fillStyle = '#c8202f';                                   // kızak
+  g.beginPath(); g.moveTo(-70, -10); g.lineTo(80, -10); g.lineTo(70, 30); g.lineTo(-50, 30); g.closePath(); g.fill();
+  g.strokeStyle = '#e6c04a'; g.lineWidth = 6;
+  g.beginPath(); g.moveTo(-82, -8); g.quadraticCurveTo(-90, 48, -40, 46); g.lineTo(80, 46); g.stroke();
+  g.fillStyle = '#7a4a22';                                   // hediye çuvalı
+  g.beginPath(); g.ellipse(52, -26, 30, 26, 0, 0, 7); g.fill();
+  g.fillStyle = '#e63946'; g.beginPath(); g.arc(8, -26, 24, 0, 7); g.fill();   // Noel Baba
+  g.fillStyle = '#f2c7a0'; g.beginPath(); g.arc(8, -58, 13, 0, 7); g.fill();
+  g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(8, -50, 12, 9, 0, 0, Math.PI); g.fill();
+  g.fillStyle = '#e63946'; g.beginPath(); g.moveTo(-6, -64); g.lineTo(26, -92); g.lineTo(22, -62); g.closePath(); g.fill();
+  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(26, -92, 6, 0, 7); g.fill();
+  g.fillRect(-6, -66, 28, 6);
+  for (let i = 0; i < 7; i++) {                              // pırıltı izi
+    g.fillStyle = 'rgba(255,240,170,' + (0.8 - i * 0.1) + ')';
+    g.beginPath(); g.arc(110 + i * 26, 10 + Math.sin(t * 8 + i) * 10, 6 - i * 0.6, 0, 7); g.fill();
+  }
+  g.restore();
+}
+const HAT = { kosan: [0.125, 0.457, 0.143], yavuz: [0.15, 0.427, 0.17], merve: [0.073, 0.476, 0.22], ahmet: [0.136, 0.478, 0.163] };
+function drawSantaHat(spr, x, y, h, rot, alpha) {            // koşucunun kafasına Noel Baba şapkası
+  const hd = HAT[spr], im = IMG[spr];
+  if (!hd || !im || !im.naturalWidth) return;
+  const sw = h * im.width / im.height, hw2 = hd[2] * sw * 1.35, hh2 = hw2 * 0.95;
+  g.save();
+  g.globalAlpha = alpha;
+  g.translate(x, y);
+  g.rotate(rot);
+  g.translate((hd[1] - 0.5) * sw, -h + hd[0] * h + hw2 * 0.12);
+  g.rotate(-0.12);
+  g.fillStyle = '#e63946';
+  g.beginPath();
+  g.moveTo(-hw2 / 2, 0);
+  g.quadraticCurveTo(-hw2 * 0.3, -hh2 * 0.95, hw2 * 0.42, -hh2 * 0.78);
+  g.quadraticCurveTo(hw2 * 0.3, -hh2 * 0.25, hw2 / 2, 0);
+  g.closePath(); g.fill();
+  g.fillStyle = '#ffffff';
+  rr(-hw2 * 0.56, -hw2 * 0.1, hw2 * 1.12, hw2 * 0.22, hw2 * 0.11); g.fill();
+  g.beginPath(); g.arc(hw2 * 0.44, -hh2 * 0.78, hw2 * 0.13, 0, 7); g.fill();
+  g.restore();
 }
 /* ---------- props ---------- */
 function drawProp(kind, x, feetY, h, alpha) {
@@ -1238,6 +1392,10 @@ function drawProp(kind, x, feetY, h, alpha) {
   g.save();
   g.globalAlpha = alpha;
   g.translate(x, feetY);
+  if (XMAS && h > 12) {                                      // her engelin dibinde kar yığını
+    g.fillStyle = 'rgba(246,250,255,.92)';
+    g.beginPath(); g.ellipse(0, -h * 0.01, h * 0.36, h * 0.06, 0, 0, 7); g.fill();
+  }
 
   if (kind === 'teneke') {
     const bw = h * 0.62;
@@ -1747,7 +1905,11 @@ function drawPlayer() {
   const pal = inv > 0 ? (Math.sin(t * 30) > 0 ? 1 : 0.35) : 1;
   if (slideT > 0 && !fallen) drawPosed(spr, x, y, 380, pal, rot + 0.28, 1.12, 0.6);
   else drawSprite(spr, x, y, 380, pal, rot);
+  if (XMAS && !fallen && !(slideT > 0)) drawSantaHat(spr, x, y, 380, rot, pal);
   g.restore();
+  if (XMAS && st === 'play' && jumpT < 0 && flyH < 0.1 && Math.random() < 0.55) {
+    particles.push({ x: x + (Math.random() - 0.5) * 70, y: p.y - 6, vx: (Math.random() - 0.5) * 90, vy: -50 - Math.random() * 90, life: 0.3 + Math.random() * 0.3, col: '#ffffff', sz: 5 + Math.random() * 7, g: 320 });
+  }
   if (shield > 0 && !fallen) {
     g.save();
     g.globalAlpha = 0.6 + 0.2 * Math.sin(t * 5);
@@ -1818,7 +1980,7 @@ function drawHitActor(pp) {
   drawProp(T.prop, pp.x + side * (160 + 90 * k), p.y - 20 - 30 * k, T.h * 0.9, 1);
 }
 
-/* ---------- MERVE MİNA boss fight ---------- */
+/* ---------- MUHAMMED ALİ boss fight ---------- */
 const TINT = {};
 function tinted(name, color) {
   const im = IMG[name];
@@ -1978,7 +2140,7 @@ function startBoss() {
     hp: BOSS_HP, lives: BOSS_LIVES, rage: false,
     flinch: 0, thr: -1, q: [], ft: 0, cd: 0.6, wave: 0, waveOn: false,
     counter: null, rings: [], cracks: [], crackBody: null, shards: null,
-    segFlash: [0, 0, 0, 0, 0], mt: 0, ms: 0, flags: {}, hint: false, title: 0
+    segFlash: new Array(BOSS_HP).fill(0), berserk: false, mt: 0, ms: 0, flags: {}, hint: false, title: 0, last: ''
   };
   SFX.effect('bossWarn');
   updateHud();
@@ -2001,40 +2163,89 @@ function endBoss() {
   updateHud();
 }
 
+function bossPhase(b) { return b.hp > 4 ? 1 : b.hp > 2 ? 2 : 3; }
 function startWave() {
   const b = boss;
+  const ph = bossPhase(b);
   const w = b.wave++;
-  const kinds = ['gap', 'jump', 'zig'];
-  const kind = w < 3 ? kinds[w] : rnd(kinds);
   const LOW = ['koni', 'bariyer', 'kitap', 'sise'], TALL = ['pano', 'cop', 'dolap'];
-  const base = b.ft + 1.0;
-  const step = b.rage ? 0.7 : 0.85;
-  const row = (at, gapLane, allLow) => {
+  const pools = {
+    1: ['gap', 'jump', 'zig', 'slide', 'mix'],
+    2: ['gap', 'jump', 'zig', 'slide', 'mix', 'combo', 'combo'],
+    3: ['zig', 'mix', 'combo', 'rapid', 'slide', 'jump', 'rapid']
+  };
+  const intro = ['gap', 'mix', 'jump', 'zig'];
+  let kind = w < intro.length ? intro[w] : rnd(pools[ph]);
+  if (w >= intro.length && kind === b.last) kind = rnd(pools[ph]);
+  b.last = kind;
+  const base = b.ft + [0, 0.95, 0.8, 0.7][ph];
+  const step = [0, 0.62, 0.52, 0.44][ph];
+  // tek sıra: gapLane boş şerit (9 = boş şerit yok); kind: mixed (alçak/yüksek), low (zıpla), hang (kay), mix3 (alçak+yüksek+asma)
+  const row = (at, gapLane, rk) => {
+    if (rk === 'mix3') {
+      const tys = [rnd(LOW), rnd(TALL), 'asma'].sort(() => Math.random() - 0.5);
+      [-1, 0, 1].forEach((L, i) => b.q.push({ at, lane: L, ty: tys[i] }));
+      return;
+    }
     for (const L of [-1, 0, 1]) {
       if (L === gapLane) continue;
-      b.q.push({ at, lane: L, ty: allLow || Math.random() < 0.55 ? rnd(LOW) : rnd(TALL) });
+      const ty = rk === 'low' ? rnd(LOW) : rk === 'hang' ? 'asma' : (Math.random() < 0.5 ? rnd(LOW) : rnd(TALL));
+      b.q.push({ at, lane: L, ty });
     }
   };
-  let last = base, orbLane = 'cur';
+  const nextGap = g0 => rnd([-1, 0, 1].filter(L => L !== g0 && Math.abs(L - g0) === 1));
+  let last = base, orbLane = 'cur', orbGap = 0.45;
   if (kind === 'gap') {
-    const gl = rnd([-1, 0, 1]);
-    row(base, gl, false);
-    orbLane = gl;
-  } else if (kind === 'jump') {
-    row(base, 9, true);
-    orbLane = 'cur';
-    last = base + 0.1;
-  } else {
     let gl = rnd([-1, 0, 1]);
-    for (let i = 0; i < 3; i++) {
-      row(base + i * step, gl, false);
-      last = base + i * step;
+    row(base, gl, 'mixed');
+    orbLane = gl;
+    if (ph >= 2) {                                    // ikinci sıra: boşluk yan şeride kayar
+      gl = nextGap(gl);
+      last = base + step;
+      row(last, gl, ph === 3 ? 'mix3' : 'mixed');
+      orbLane = ph === 3 ? 'cur' : gl;
+    }
+  } else if (kind === 'jump') {
+    row(base, 9, 'low');
+    orbLane = 'cur';
+    last = base;
+    orbGap = 0.6;
+    if (ph >= 2) { last = base + step * 1.2; row(last, rnd([-1, 0, 1]), 'low'); orbGap = 0.5; }
+  } else if (kind === 'slide') {
+    row(base, 9, 'hang');
+    orbLane = 'cur';
+    last = base;
+    orbGap = 0.55;
+    if (ph >= 2) { last = base + step * 1.2; row(last, rnd([-1, 0, 1]), 'mixed'); }
+  } else if (kind === 'mix') {
+    row(base, 9, 'mix3');
+    orbLane = 'cur';
+    last = base;
+    orbGap = 0.55;
+    if (ph >= 3) { last = base + step * 1.15; row(last, 9, 'mix3'); }
+  } else if (kind === 'combo') {
+    row(base, 9, 'low');                              // önce zıpla, hemen ardından şerit değiştir
+    const gl = rnd([-1, 0, 1]);
+    last = base + step * 1.15;
+    row(last, gl, 'mixed');
+    orbLane = gl;
+  } else {                                            // zig / rapid: şerit değiştirerek ilerle
+    const n = kind === 'rapid' ? 5 : ph + 2;
+    const st2 = kind === 'rapid' ? step * 0.72 : step;
+    let gl = rnd([-1, 0, 1]);
+    for (let i = 0; i < n; i++) {
+      row(base + i * st2, gl, i % 3 === 2 && ph >= 2 ? 'mix3' : 'mixed');
+      last = base + i * st2;
       orbLane = gl;
-      const opts = [-1, 0, 1].filter(L => L !== gl && Math.abs(L - gl) === 1);
-      gl = rnd(opts);
+      gl = nextGap(gl);
     }
   }
-  b.q.push({ at: last + (kind === 'jump' ? 0.6 : 0.45), lane: orbLane, orb: true });
+  b.q.push({ at: last + orbGap, lane: orbLane, orb: true });
+  if (ph >= 2) {                                      // yıldızı aldıktan hemen sonra yeni sıra: şerit değiştirmek zorundasın
+    const oL = orbLane === 'cur' ? 0 : orbLane;
+    const fl = nextGap(oL);
+    row(last + orbGap + 0.5, fl, 'mixed');
+  }
   b.waveOn = true;
 }
 
@@ -2084,14 +2295,20 @@ function bossDamage() {
     b.q = [];
     b.flags = {};
     objs = [];
-    const im = IMG.merve;
+    const im = IMG.muhammed;
     if (im && im.naturalWidth) b.crackBody = makeBodyCracks(im);
     SFX.effect('bossRage');
     return;
   }
-  if (b.hp === 2 && !b.rage) {
+  if (b.hp === 4 && !b.rage) {
     b.rage = true;
-    flashMessage('MERVE ÖFKELENDİ!');
+    flashMessage('MUHAMMED ALİ ÖFKELENDİ!');
+    SFX.effect('bossRage');
+  } else if (b.hp === 2 && !b.berserk) {
+    b.berserk = true;
+    b.rage = true;
+    shake = 1.6;
+    flashMessage('MUHAMMED ALİ ÇILDIRDI!');
     SFX.effect('bossRage');
   } else {
     flashMessage('VURDUN!');
@@ -2101,7 +2318,7 @@ function bossDamage() {
 function bossMusic(dt) {
   const b = boss;
   b.ms += dt;
-  const step = b.rage ? 0.15 : 0.19;
+  const step = b.berserk ? 0.12 : b.rage ? 0.15 : 0.19;
   while (b.ms >= step) {
     b.ms -= step;
     const i = b.mt++ % 8;
@@ -2123,7 +2340,7 @@ function updateBoss(dt) {
   b.rings = b.rings.filter(r => r.t < 1);
   for (const c of b.cracks) c.t += dt;
   b.cracks = b.cracks.filter(c => c.t < c.life + 0.7);
-  for (let i = 0; i < 5; i++) if (b.segFlash[i] > 0) b.segFlash[i] = Math.max(0, b.segFlash[i] - dt * 2.2);
+  for (let i = 0; i < BOSS_HP; i++) if (b.segFlash[i] > 0) b.segFlash[i] = Math.max(0, b.segFlash[i] - dt * 2.2);
   b.flinch = Math.max(0, b.flinch - dt * 2.4);
   if (b.freeze > 0) { b.freeze -= dt; return; }
   b.slow = Math.max(0, b.slow - dt);
@@ -2197,7 +2414,7 @@ function updateBoss(dt) {
       shake = Math.max(shake, 0.25 + t0 * 1.3);
       if (Math.random() < dt * 14) spawnBurst(VP + (Math.random() - 0.5) * 200, BOSS_FEET - 120 - Math.random() * 300, 3, ['#ffffff', '#ffd23f', '#ff4d6d'], 520, 1300);
       if (t0 >= 0.6) {
-        const im = IMG.merve;
+        const im = IMG.muhammed;
         const pose = bossPose(b);
         b.shards = (im && im.naturalWidth) ? makeShards(im, VP + pose.dx, BOSS_FEET + pose.dy + BOSS_H * 0.05, BOSS_H, pose.sx, pose.sy) : [];
         flash = 1;
@@ -2241,7 +2458,7 @@ function updateBoss(dt) {
   b.q = rest;
   if (threw) { b.thr = 0; SFX.effect('bossThrow'); }
 
-  const SS = b.rage ? 19 : 16;
+  const SS = [0, 19, 23, 27][bossPhase(b)];
   const cl = Math.round(px);
   for (const o of objs) {
     if (!o.bs || o.dead) continue;
@@ -2250,9 +2467,10 @@ function updateBoss(dt) {
       if (o.lane === cl && o.d < 0.9 && o.d > -0.4 && jh < 0.5) bossOrb(o);
       continue;
     }
-    if (o.lane !== cl || o.d > 0.6 || o.d < -0.2) continue;
+    if (o.lane !== cl || o.d > 0.6 || o.d < -0.45) continue;
     const T = TYPES[o.ty];
     if (T.low && jh > 0.35) continue;
+    if (T.hang && slideT > 0) continue;
     if (jumpHt > YAV_JUMP_H - 1 && jh > 0.52) continue;
     if (inv > 0) continue;
     bossHurt(o);
@@ -2275,7 +2493,7 @@ function updateBoss(dt) {
 
   const active = b.q.length || objs.some(o => o.bs && !o.dead) || b.counter;
   if (!active) {
-    if (b.waveOn) { b.waveOn = false; b.cd = b.rage ? 0.6 : 0.9; }
+    if (b.waveOn) { b.waveOn = false; b.cd = [0, 0.9, 0.6, 0.35][bossPhase(b)]; }
     b.cd -= sdt;
     if (b.cd <= 0) startWave();
   }
@@ -2313,7 +2531,7 @@ function bossPose(b) {
 }
 
 function drawBoss() {
-  const b = boss, im = IMG.merve;
+  const b = boss, im = IMG.muhammed;
   if (!im || !im.complete || !im.naturalWidth) return;
   const o = bossPose(b);
   if (b.ph === 'intro') {
@@ -2331,7 +2549,7 @@ function drawBoss() {
       g.shadowColor = 'rgba(255,40,40,.9)';
       g.shadowBlur = 50 + 20 * Math.sin(t * 10);
     } else {
-      g.shadowColor = 'rgba(190,60,255,.75)';
+      g.shadowColor = 'rgba(255,176,40,.8)';
       g.shadowBlur = 34;
     }
     g.translate(x, feet);
@@ -2340,7 +2558,7 @@ function drawBoss() {
     g.drawImage(im, -w / 2, -BOSS_H, w, BOSS_H);
     g.restore();
     if (b.flinch > 0) {
-      const tc = tinted('merve', '#ff2a2a');
+      const tc = tinted('muhammed', '#ff2a2a');
       if (tc) {
         g.save();
         g.globalAlpha = b.flinch * 0.75;
@@ -2408,8 +2626,8 @@ function drawBossFloor() {
   const p0 = proj(0.3), p1 = proj(15);
   for (const it of b.q) {
     if (it.orb) continue;
-    const low = TYPES[it.ty].low;
-    const rgb = low ? '255,205,60' : '255,60,60';
+    const low = TYPES[it.ty].low, hang = TYPES[it.ty].hang;
+    const rgb = hang ? '90,190,255' : low ? '255,205,60' : '255,60,60';
     g.save();
     g.fillStyle = 'rgba(' + rgb + ',' + (0.2 + 0.16 * pulse) + ')';
     g.beginPath();
@@ -2503,8 +2721,8 @@ function drawBossHud(b, alpha) {
   g.lineJoin = 'round';
   g.strokeStyle = '#12060a';
   g.fillStyle = b.rage ? '#ffb0b0' : '#ffd9e0';
-  g.strokeText('MERVE MİNA', x0, y0 - 6);
-  g.fillText('MERVE MİNA', x0, y0 - 6);
+  g.strokeText('MUHAMMED ALİ', x0, y0 - 6);
+  g.fillText('MUHAMMED ALİ', x0, y0 - 6);
   for (let i = 0; i < n; i++) {
     const x = x0 + i * (sw + gap);
     g.fillStyle = 'rgba(10,6,14,.78)';
@@ -2606,7 +2824,7 @@ function drawBossFx(dt) {
       g.scale(sc, sc);
       g.shadowColor = 'rgba(255,40,90,.9)';
       g.shadowBlur = 40;
-      bossText('MERVE MİNA', 0, 0, 112, '#ffffff', '#b0102e', 6);
+      bossText('MUHAMMED ALİ', 0, 0, 112, '#ffffff', '#b0102e', 6);
       g.shadowBlur = 0;
       bossText('BOSS SAVAŞI', 0, 92, 42, '#ffd23f', '#1a0a0a', 14);
       g.restore();
@@ -2625,7 +2843,7 @@ function drawBossFx(dt) {
       g.scale(sc, sc);
       g.shadowColor = 'rgba(255,210,63,.9)';
       g.shadowBlur = 36;
-      bossText('MERVE MİNA', 0, -70, 54, '#ffffff', '#12060a', 8);
+      bossText('MUHAMMED ALİ', 0, -70, 54, '#ffffff', '#12060a', 8);
       bossText('YENİLDİ!', 0, 22, 124, '#ffd23f', '#7a3d00', 6);
       g.shadowBlur = 0;
       if (b.t >= 2.0) bossText('+' + BOSS_REWARD + ' ★  BOSS ÖDÜLÜ', 0, 118, 40, '#ffffff', '#12060a', 5);
@@ -3491,54 +3709,78 @@ function drawHouses() {
   const list = houses.filter(h => h.d > -1.5 && h.d < 90).sort((a, b) => b.d - a.d);
   for (const hs of list) drawHouse(hs);
 }
-function drawHouse(hs) {
+const TREE_ORN = [
+  ['#ff3b3b', '#ffd23f', '#4da3ff'], ['#ff6bd5', '#ffffff', '#ffd23f'], ['#ffd23f', '#ff3b3b', '#ffffff'],
+  ['#4da3ff', '#ff8a3d', '#ffffff'], ['#ff3b3b', '#ffffff', '#5dff8a']
+];
+function drawHouse(hs) {                                     // yılbaşı: bina yerine yılbaşı ağacı (Ahmet Deniz tepesine çıkar)
   const p = proj(hs.d);
   if (p.y < HOR + 3) return;
   const far = clamp((p.y - HOR) / 50, 0, 1);
   const sc = p.sc;
   const hw = 440 * sc * hs.wm, hh = 620 * sc * hs.hm;
   const cx = VP + hs.side * (1.52 * p.h - 220 * sc + hw / 2);
-  const by = p.y, L = cx - hw / 2, T0 = by - hh;
-  const C = HOUSE_COLS[hs.ci];
-  const floorY = by - hh * 0.48;
+  const by = p.y, T0 = by - hh;
   const act = hs.ahmet && !hs.done;
+  const orn = TREE_ORN[hs.ci % TREE_ORN.length];
   g.save();
   g.globalAlpha = far;
   shadow(cx, by, hw * 1.05, 0.25);
-  g.fillStyle = C.wall; g.fillRect(L, T0, hw, hh);
-  g.fillStyle = 'rgba(6,10,20,.28)'; g.fillRect(L, T0, hw, hh);
-  g.fillStyle = C.roof;
-  g.beginPath();
-  g.moveTo(L - hw * 0.06, T0); g.lineTo(L + hw * 1.06, T0); g.lineTo(L + hw * 0.82, T0 - hh * 0.2); g.lineTo(L + hw * 0.18, T0 - hh * 0.2);
-  g.closePath(); g.fill();
-  const lit = k => (hs.seed * 7 + k) % 1 > 0.45 ? '#ffe39a' : '#2b3345';
-  g.fillStyle = lit(0.1); g.fillRect(L + hw * 0.08, T0 + hh * 0.13, hw * 0.2, hh * 0.24);
-  g.fillStyle = lit(0.6); g.fillRect(L + hw * 0.72, T0 + hh * 0.13, hw * 0.2, hh * 0.24);
-  g.fillStyle = lit(0.3); g.fillRect(L + hw * 0.08, floorY + hh * 0.1, hw * 0.2, hh * 0.2);
-  g.fillStyle = lit(0.8); g.fillRect(L + hw * 0.72, floorY + hh * 0.1, hw * 0.2, hh * 0.2);
-  g.fillStyle = C.trim; g.fillRect(cx - hw * 0.1, by - hh * 0.3, hw * 0.2, hh * 0.3);
-  const bx = cx - hw * 0.34, bw = hw * 0.68;
-  g.fillStyle = act ? '#ffe39a' : '#2a2f3d';
-  g.fillRect(cx - hw * 0.14, floorY - hh * 0.3, hw * 0.28, hh * 0.3);
-  if (act) {
+  g.fillStyle = '#5a3a22';
+  g.fillRect(cx - hw * 0.07, by - hh * 0.12, hw * 0.14, hh * 0.12);
+  g.fillStyle = 'rgba(244,249,255,.96)';
+  g.beginPath(); g.ellipse(cx, by - hh * 0.004, hw * 0.54, hw * 0.07, 0, 0, 7); g.fill();
+  const tiers = [{ a: 0.5, b: 0.9, w: 1.0 }, { a: 0.32, b: 0.7, w: 0.8 }, { a: 0.14, b: 0.5, w: 0.58 }, { a: 0.0, b: 0.3, w: 0.36 }];
+  const lr = Math.max(1.5, hw * 0.017);
+  for (let i = 0; i < tiers.length; i++) {
+    const tr = tiers[i], yA = T0 + hh * tr.a, yB = T0 + hh * tr.b, hT = hw * tr.w / 2;
+    const gr = g.createLinearGradient(cx - hT, 0, cx + hT, 0);
+    gr.addColorStop(0, '#14693a'); gr.addColorStop(0.5, '#209a52'); gr.addColorStop(1, '#0f562d');
+    g.beginPath(); g.moveTo(cx, yA); g.lineTo(cx + hT, yB); g.lineTo(cx - hT, yB); g.closePath();
+    g.fillStyle = gr; g.fill();
+    g.fillStyle = 'rgba(6,10,20,.18)'; g.fill();
+    // tepede kar
+    g.fillStyle = 'rgba(246,250,255,.96)';
+    const cy2 = yA + (yB - yA) * 0.34, cw = hT * 0.34;
+    g.beginPath(); g.moveTo(cx, yA); g.lineTo(cx + cw, cy2);
+    g.quadraticCurveTo(cx + cw * 0.5, cy2 + (yB - yA) * 0.09, cx, cy2 + (yB - yA) * 0.02);
+    g.quadraticCurveTo(cx - cw * 0.5, cy2 + (yB - yA) * 0.09, cx - cw, cy2);
+    g.closePath(); g.fill();
+    // dal uçlarında kar topakları
+    const n = 6, seg = hT * 2 / n;
+    for (let j = 0; j < n; j++) { g.beginPath(); g.arc(cx - hT + (j + 0.5) * seg, yB, seg * 0.42, 0, 7); g.fill(); }
+    // ışık dizisi
+    const nb = 5 + i;
+    for (let j = 0; j < nb; j++) {
+      const u = (j + 0.5) / nb;
+      const bx2 = cx + (u - 0.5) * hT * 1.7, by2 = yB - (yB - yA) * (0.14 + Math.sin(u * Math.PI) * 0.18);
+      const bl = 0.35 + 0.65 * Math.max(0, Math.sin(t * 3 + j * 1.3 + i * 2 + hs.seed * 20));
+      g.fillStyle = orn[(i + j) % 3];
+      g.globalAlpha = far * bl * 0.28; g.beginPath(); g.arc(bx2, by2, lr * 2.3, 0, 7); g.fill();
+      g.globalAlpha = far * (0.45 + 0.55 * bl); g.beginPath(); g.arc(bx2, by2, lr, 0, 7); g.fill();
+    }
+    g.globalAlpha = far;
+  }
+  // hediye kutuları
+  for (const [gx, gc, gr2] of [[-0.34, '#d62839', '#ffd23f'], [0.3, '#2f6fe0', '#ffffff']]) {
+    const gw = hw * 0.13;
+    g.fillStyle = gc; g.fillRect(cx + hw * gx - gw / 2, by - gw * 0.9, gw, gw * 0.9);
+    g.fillStyle = gr2;
+    g.fillRect(cx + hw * gx - gw * 0.07, by - gw * 0.9, gw * 0.14, gw * 0.9);
+    g.fillRect(cx + hw * gx - gw / 2, by - gw * 0.52, gw, gw * 0.14);
+  }
+  if (!act) drawStar(cx, T0 - hh * 0.02, Math.max(4, hw * 0.09), t * 0.8);
+  else {
+    drawStar(cx + hw * 0.12, T0 - hh * 0.03, Math.max(4, hw * 0.07), t * 0.8);
     const pop = 1 - Math.pow(1 - clamp(hs.t / 0.45, 0, 1), 3);
     const out = clamp((hs.t - 1.8) / 0.6, 0, 1);
     const vis = pop * (1 - out);
-    const aH = hh * 0.32;
+    const aH = hh * 0.3;
     let lean = 0;
     if (hs.t >= 0.45 && hs.t < 0.8) lean = hs.side * 0.28 * ((hs.t - 0.45) / 0.35);
     else if (hs.t >= 0.8) lean = -hs.side * 0.35 * Math.max(0, 1 - (hs.t - 0.8) / 0.3);
-    g.save();
-    g.beginPath(); g.rect(bx, floorY - hh * 0.42, bw, hh * 0.42); g.clip();
-    drawSprite('ahmet', cx, floorY + (1 - vis) * aH * 0.95, aH, 1, lean);
-    g.restore();
+    drawSprite('ahmet', cx, T0 + hh * 0.17, aH * vis, 1, lean);
   }
-  g.fillStyle = '#5b6070'; g.fillRect(bx, floorY, bw, hh * 0.035);
-  g.strokeStyle = '#7b8196'; g.lineWidth = Math.max(1, sc * 3);
-  const ry = floorY - hh * 0.15;
-  g.beginPath(); g.moveTo(bx, ry); g.lineTo(bx + bw, ry); g.stroke();
-  const nb = 9;
-  for (let i = 0; i <= nb; i++) { g.beginPath(); g.moveTo(bx + bw * i / nb, ry); g.lineTo(bx + bw * i / nb, floorY); g.stroke(); }
   if (act && hs.t > 0.2) {
     const fs = Math.max(16, 42 * sc);
     g.font = '900 ' + fs + 'px "Arial Black",system-ui,sans-serif';
@@ -4031,6 +4273,7 @@ function render(dt) {
   drawEmirEffect();
   drawPhone();
   g.restore();
+  drawSnow(dt);
   if (flash > 0) {
     g.fillStyle = 'rgba(255,255,255,' + (flash * 0.7) + ')';
     g.fillRect(0, 0, W, H);
@@ -4075,8 +4318,8 @@ const MISSIONS = [
 const ACHS = [
   { id: 'k1', t: 'İLK 1.000 METRE', c: () => stats.bestDist >= 1000 },
   { id: 'k5', t: '5.000 METREYE ULAŞ', c: () => stats.bestDist >= 5000 },
-  { id: 'boss', t: 'MERVE MİNA\'YI YEN', c: () => stats.boss >= 1 },
-  { id: 'clean', t: 'MERVE\'Yİ CAN KAYBETMEDEN YEN', c: () => stats.bossClean >= 1 },
+  { id: 'boss', t: 'MUHAMMED ALİ\'Yİ YEN', c: () => stats.boss >= 1 },
+  { id: 'clean', t: 'MUHAMMED ALİ\'Yİ CAN KAYBETMEDEN YEN', c: () => stats.bossClean >= 1 },
   { id: 'coin', t: 'TOPLAM 500 6/B TOPLA', c: () => stats.coin >= 500 },
   { id: 'yav', t: 'YAVUZ\'U 10 KEZ YAKALA', c: () => stats.yavuz >= 10 },
   { id: 'slide', t: '50 KEZ KAY', c: () => stats.slide >= 50 },
@@ -4271,7 +4514,7 @@ async function shareScore() {
   T(d, 700, 210, '#ffffff', '#16265e');
   T('TOPLANAN 6/B: ' + c, 880, 64, '#ffd23f');
   T(charDef().name, 990, 48, '#cfe0ff');
-  if (stats.boss > 0) T('★ MERVE MİNA\'YI YENDİ ★', 1080, 50, '#ff7a90');
+  if (stats.boss > 0) T('★ MUHAMMED ALİ\'Yİ YENDİ ★', 1080, 50, '#ff7a90');
   T('SEN KAÇ METRE GİDEBİLİRSİN?', 1210, 48, '#ffffff');
   T('6/B STUDIOS', 1290, 36, '#7f93bf');
   cv2.toBlob(async blob => {

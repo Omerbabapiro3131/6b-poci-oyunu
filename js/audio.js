@@ -13,6 +13,40 @@ const SFX = (() => {
   };
   let enabled = true;
   let ac = null;
+  // Yılbaşı arka plan müziği: efektlerden bağımsız, kısık sesle döngüde çalar (stopAll() ona dokunmaz)
+  const BGM_SRC = 'assets/audio/arka_plan.mp3';
+  const BGM_VOL = 0.2, BGM_DUCK = 0.05;
+  let bgm = null, bgmDuckT = null;
+  function bgmStart() {
+    if (!enabled) return;
+    try {
+      if (!bgm) {
+        bgm = new Audio(BGM_SRC);
+        bgm.loop = true;
+        bgm.volume = BGM_VOL;
+        bgm.preload = 'auto';
+      }
+      if (bgm.paused) bgm.play().catch(() => {});
+    } catch (e) {}
+  }
+  function bgmStop() { if (bgm) { try { bgm.pause(); } catch (e) {} } }
+  function duck(ms) {                                  // gürültülü efektlerde müzik kısılır, sonra yavaşça geri gelir
+    if (!bgm) return;
+    clearTimeout(bgmDuckT);
+    bgm.volume = BGM_DUCK;
+    bgmDuckT = setTimeout(() => {
+      const t0 = performance.now();
+      const step = now => {
+        const k = Math.min(1, (now - t0) / 900);
+        if (bgm) bgm.volume = BGM_DUCK + (BGM_VOL - BGM_DUCK) * k;
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }, ms);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) bgmStop(); else bgmStart();
+  });
   const shots = new Set();
   const loops = new Set();
 
@@ -25,7 +59,7 @@ const SFX = (() => {
     if (ac.state === 'suspended') ac.resume().catch(() => {});
     return ac;
   }
-  const unlock = () => ensure();
+  const unlock = () => { ensure(); bgmStart(); };
   addEventListener('pointerdown', unlock, true);
   addEventListener('keydown', unlock, true);
 
@@ -38,6 +72,7 @@ const SFX = (() => {
       a.playbackRate = rate;
       a.preload = 'auto';
       a.play().catch(() => {});
+      if (key === 'infazScare') duck(9000);
       shots.add(a);
       a.addEventListener('ended', () => shots.delete(a));
       return a;
@@ -82,7 +117,7 @@ const SFX = (() => {
 
   function setEnabled(v) {
     enabled = !!v;
-    if (!enabled) stopAll();
+    if (!enabled) { stopAll(); bgmStop(); } else bgmStart();
   }
 
   function tone(f1, f2, dur, type, vol, delay = 0) {
@@ -124,6 +159,7 @@ const SFX = (() => {
 
   function effect(name) {
     if (!enabled) return;
+    if (name === 'scare' || name === 'kidStatic' || name === 'kidGrab') duck(3200);
     switch (name) {
       case 'jump': tone(300, 640, 0.16, 'square', 0.09); break;
       case 'coin':
@@ -264,5 +300,5 @@ const SFX = (() => {
     }
   }
 
-  return { play, loop, stopAll, setEnabled, effect, tone, noise: noiseBurst };
+  return { play, loop, stopAll, setEnabled, effect, tone, noise: noiseBurst, bgm: bgmStart, duck };
 })();
