@@ -60,9 +60,7 @@ const SFX = (() => {
     return ac;
   }
   const unlock = () => { ensure(); bgmStart(); };
-  addEventListener('pointerdown', unlock, true);
-  addEventListener('keydown', unlock, true);
-
+  ['pointerdown', 'pointerup', 'click', 'touchend', 'keydown'].forEach(ev => addEventListener(ev, unlock, true));
   function play(key, { volume = 0.9, rate = 1 } = {}) {
     if (!enabled || !SRC[key]) return null;
     ensure();
