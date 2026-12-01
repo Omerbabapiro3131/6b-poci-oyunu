@@ -162,3 +162,9 @@ body.mode-board #hud.on ~ #touch{display:flex}
 .logo{text-shadow:0 .6cqh 0 #a86d00,0 0 4cqh rgba(255,196,46,.55),0 -.5cqh 0 rgba(255,255,255,.9)}
 .xmas-tag{margin-top:.6cqh;font-size:2.3cqh;color:#fff;letter-spacing:.14em;background:linear-gradient(90deg,#c8202f,#1f8a4c);border:.25cqh solid #fff;border-radius:99px;padding:.7cqh 4cqw;text-shadow:0 .2cqh 0 rgba(0,0,0,.5);box-shadow:0 0 3cqh rgba(255,255,255,.35);animation:xglow 2.2s ease-in-out infinite}
 @keyframes xglow{0%,100%{box-shadow:0 0 2cqh rgba(255,255,255,.25)}50%{box-shadow:0 0 4.5cqh rgba(255,255,255,.6)}}
+
+/* yılbaşı şapkası (logolar) */
+.hat{position:absolute;pointer-events:none;height:auto;filter:drop-shadow(0 .4cqh .6cqh rgba(0,0,0,.45))}
+.hat-splash{width:25cqw;top:-7.5cqw;left:6cqw;transform:rotate(-14deg);z-index:2}
+.logo{position:relative}
+.hat-logo{width:1.05em;left:-.5em;top:-.62em;transform:rotate(-14deg)}
