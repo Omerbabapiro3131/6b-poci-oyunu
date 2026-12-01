@@ -26,7 +26,10 @@ const SFX = (() => {
         bgm.volume = BGM_VOL;
         bgm.preload = 'auto';
       }
-      if (bgm.paused) bgm.play().catch(() => {});
+      if (bgm.paused) {
+  const pr = bgm.play();
+  if (pr && pr.catch) pr.catch(() => {});
+}
     } catch (e) {}
   }
   function bgmStop() { if (bgm) { try { bgm.pause(); } catch (e) {} } }
