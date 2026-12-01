@@ -14,22 +14,27 @@ const SFX = (() => {
   let enabled = true;
   let ac = null;
   // Yılbaşı arka plan müziği: efektlerden bağımsız, kısık sesle döngüde çalar (stopAll() ona dokunmaz)
-  const BGM_SRC = 'assets/audio/arka_plan.mp3';
+  const BGM_SRC = 'assets/audio/arka_plan.mp3?v=2';   // ?v= : eski (bozuk) dosyanın tarayıcı/SW önbelleğinde kalmasını engeller
   const BGM_VOL = 0.2, BGM_DUCK = 0.05;
-  let bgm = null, bgmDuckT = null;
+  let bgm = null, bgmDuckT = null, bgmFails = 0;
   function bgmStart() {
-    if (!enabled) return;
+    if (!enabled || document.hidden) return;
     try {
       if (!bgm) {
         bgm = new Audio(BGM_SRC);
         bgm.loop = true;
         bgm.volume = BGM_VOL;
         bgm.preload = 'auto';
+        bgm.addEventListener('error', () => {            // dosya bozuk/eksikse sessizce yutma, bir sonraki dokunuşta baştan dene
+          console.warn('[bgm] arka_plan.mp3 yüklenemedi', bgm && bgm.error);
+          bgm = null;
+          bgmFails++;
+        });
       }
-      if (bgm.paused) {
-  const pr = bgm.play();
-  if (pr && pr.catch) pr.catch(() => {});
-}
+      if (bgmFails < 5 && bgm.paused) {
+        const pr = bgm.play();
+        if (pr && pr.catch) pr.catch(err => { if (err && err.name !== 'NotAllowedError') console.warn('[bgm] play hatası', err); });
+      }
     } catch (e) {}
   }
   function bgmStop() { if (bgm) { try { bgm.pause(); } catch (e) {} } }
