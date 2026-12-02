@@ -2200,8 +2200,8 @@ function startWave() {
   let kind = w < intro.length ? intro[w] : rnd(pools[ph]);
   if (w >= intro.length && kind === b.last) kind = rnd(pools[ph]);
   b.last = kind;
-  const base = b.ft + [0, 0.95, 0.8, 0.7][ph];
-  const step = [0, 0.62, 0.52, 0.44][ph];
+  const base = b.ft + [0, 0.95, 0.95, 0.95][ph];
+  const step = [0, 0.62, 0.62, 0.62][ph];
   // tek sıra: gapLane boş şerit (9 = boş şerit yok); kind: mixed (alçak/yüksek), low (zıpla), hang (kay), mix3 (alçak+yüksek+asma)
   const row = (at, gapLane, rk) => {
     if (rk === 'mix3') {
@@ -2480,7 +2480,7 @@ function updateBoss(dt) {
   b.q = rest;
   if (threw) { b.thr = 0; SFX.effect('bossThrow'); }
 
-  const SS = [0, 19, 23, 27][bossPhase(b)];
+  const SS = [0, 19, 19, 19][bossPhase(b)];
   const cl = Math.round(px);
   for (const o of objs) {
     if (!o.bs || o.dead) continue;
@@ -2515,7 +2515,7 @@ function updateBoss(dt) {
 
   const active = b.q.length || objs.some(o => o.bs && !o.dead) || b.counter;
   if (!active) {
-    if (b.waveOn) { b.waveOn = false; b.cd = [0, 0.9, 0.6, 0.35][bossPhase(b)]; }
+    if (b.waveOn) { b.waveOn = false; b.cd = [0, 0.9, 0.9, 0.9][bossPhase(b)]; }
     b.cd -= sdt;
     if (b.cd <= 0) startWave();
   }
