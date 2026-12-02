@@ -2194,7 +2194,7 @@ function startWave() {
   const pools = {
     1: ['gap', 'jump', 'zig', 'slide', 'mix'],
     2: ['gap', 'jump', 'zig', 'slide', 'mix', 'combo', 'combo'],
-    3: ['zig', 'mix', 'combo', 'rapid', 'slide', 'jump', 'rapid']
+    3: ['zig', 'mix', 'combo', 'slide', 'jump']
   };
   const intro = ['gap', 'mix', 'jump', 'zig'];
   let kind = w < intro.length ? intro[w] : rnd(pools[ph]);
