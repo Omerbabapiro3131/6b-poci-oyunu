@@ -2131,16 +2131,29 @@ function makeShards(im, x, feet, h, sx, sy) {
   return out;
 }
 
+/* ===================== YENİ BOSS SAVAŞI =====================
+   Eski "dalga + tek yıldız" sistemi tamamen kalktı. Yeni kurallar:
+   - Boss şeritleri EZER (kırmızı şerit + daralan halka: ZIPLA ya da şerit değiştir) ve LAZER atar (mavi = KAY, sarı = ZIPLA)
+   - Boss'a hasar vermek için YILDIZ ZİNCİRİ gerekir: 3 yıldızı (3. fazda 4) arka arkaya topla.
+     Bir yıldızı kaçırırsan ya da hasar yersen zincir kopar. 2. ve 3. fazda zinciri kaçırırsan boss İYİLEŞİR (en fazla 3 kez)
+   - Son yıldızı aldığın şerit hemen ezilir: topla ve HEMEN kaç. 2-3. fazda bazı ezmeler seni KOVALAR
+     (vurduktan sonra durduğun şeride ikinci bir ezme gelir). 3. fazda yıldızlar son anda kayar, ezmeler çift vurur
+   - Hasar sonrası dokunulmazlık kısa (0.9 sn), hızlar yüksek, 24 sn boss'a vuramazsan öfkelenip hızlanır
+   Zorluk ayarı: startWave içindeki warn / gapT / sg / need, dosya başındaki BSPEED ve bossHurt içindeki inv
+   ============================================================ */
+const BSPEED = [0, 21, 25, 29];
+
 function startBoss() {
   endPower();
   flyH = 0; dashLeft = 0; inv = 0;
   objs = [];
   boss = {
     ph: 'intro', t: 0, ts: 1, slow: 0, freeze: 0,
-    hp: BOSS_HP, lives: BOSS_LIVES, rage: false,
+    hp: BOSS_HP, lives: BOSS_LIVES, maxLives: BOSS_LIVES, rage: false,
     flinch: 0, thr: -1, q: [], ft: 0, cd: 0.6, wave: 0, waveOn: false,
     counter: null, rings: [], cracks: [], crackBody: null, shards: null,
-    segFlash: new Array(BOSS_HP).fill(0), berserk: false, mt: 0, ms: 0, flags: {}, hint: false, title: 0, last: ''
+    segFlash: new Array(BOSS_HP).fill(0), berserk: false, mt: 0, ms: 0, flags: {}, hint: false, title: 0, last: '',
+    atk: [], chain: 0, need: 2, trainId: 0, trainBroken: false, heals: 0, idle: 0, hits: 0, furyMsg: false
   };
   SFX.effect('bossWarn');
   updateHud();
@@ -2148,7 +2161,7 @@ function startBoss() {
 
 function endBoss() {
   bump('boss');
-  if (boss && boss.lives === BOSS_LIVES) bump('bossClean');
+  if (boss && boss.hits === 0) bump('bossClean');
   boss = null;
   objs = [];
   coins += BOSS_REWARD;
@@ -2164,122 +2177,175 @@ function endBoss() {
 }
 
 function bossPhase(b) { return b.hp > 4 ? 1 : b.hp > 2 ? 2 : 3; }
+
+/* yeni saldırı deseni üretir: tüm tehlikeler "çarpışma anına" göre planlanır */
 function startWave() {
-  const b = boss;
-  const ph = bossPhase(b);
-  const w = b.wave++;
+  const b = boss, ph = bossPhase(b), w = b.wave++;
+  const warn = [0, 0.8, 0.62, 0.48][ph];                 // ezme / lazer uyarı süresi
+  const arr = 14.4 / BSPEED[ph];                          // engelin uzaktan oyuncuya varış süresi
+  const gapT = [0, 0.8, 0.65, 0.52][ph];                 // adımlar arası süre
+  const sg = [0, 0.5, 0.44, 0.38][ph];                    // yıldızlar arası süre
+  const need = ph === 3 ? 4 : 3;
+  const L3 = [-1, 0, 1];
   const LOW = ['koni', 'bariyer', 'kitap', 'sise'], TALL = ['pano', 'cop', 'dolap'];
-  const pools = {
-    1: ['gap', 'jump', 'zig', 'slide', 'mix'],
-    2: ['gap', 'jump', 'zig', 'slide', 'mix', 'combo', 'combo'],
-    3: ['zig', 'mix', 'combo', 'rapid', 'slide', 'jump', 'rapid']
+  const nb = l => rnd(L3.filter(x => Math.abs(x - l) === 1));
+  const other = (...ex) => rnd(L3.filter(x => !ex.includes(x)));
+  const R0 = b.ft + Math.max(warn, arr) + 0.2;            // ilk tehlikenin çarpışma anı
+  const Q = o => b.q.push(o);
+  const slam = (res, L, rep, chase) => Q({ at: res - warn, k: 'slam', lane: L, warn, rep: !!rep, chase: !!chase });
+  const beam = (res, high) => Q({ at: res - warn, k: 'beam', high, warn });
+  const obs = (res, L, ty) => Q({ at: res - arr, lane: L, ty });
+  const row = (res, gapLane, rk) => {                     // gapLane boş şerit (9 = boş şerit yok)
+    if (rk === 'mix3') {
+      const tys = [rnd(LOW), rnd(TALL), 'asma'].sort(() => Math.random() - 0.5);
+      L3.forEach((L, i) => obs(res, L, tys[i]));
+      return;
+    }
+    for (const L of L3) {
+      if (L === gapLane) continue;
+      obs(res, L, rk === 'low' ? rnd(LOW) : rk === 'hang' ? 'asma' : (Math.random() < 0.5 ? rnd(LOW) : rnd(TALL)));
+    }
   };
-  const intro = ['gap', 'mix', 'jump', 'zig'];
+  let last = null;                                        // zincirin son yıldızı (çarpışma anı + şerit)
+  const stars = (res, L0, sway) => {                      // yıldız zinciri: şerit değiştirerek toplanır
+    let F = L0;
+    for (let i = 0; i < need; i++) {
+      Q({ at: res + i * sg - arr, orb: true, lane: sway ? nb(F) : F, to: sway ? F : undefined, tr: b.trainId });
+      last = { res: res + i * sg, lane: F };
+      F = nb(F);
+    }
+  };
+  b.need = need; b.chain = 0; b.trainId++; b.trainBroken = false;
+  const sway = ph === 3;
+
+  const P = {
+    slamStars() {
+      const S = rnd(L3), rep = ph === 3;
+      const hot = (ph === 1 && w === 0) ? [other(S)] : L3.filter(x => x !== S);
+      hot.forEach((L, i) => slam(R0, L, rep, ph >= 2 && i === 0));
+      stars(R0 + (rep ? 1.15 : 0.55), S, sway);
+    },
+    rowStars() {
+      const G = rnd(L3);
+      row(R0, G, 'mixed');
+      if (ph === 3) row(R0 + gapT * 1.1, nb(G), 'mixed');
+      stars(R0 + (ph === 3 ? gapT * 1.1 : 0) + 0.55, ph === 3 ? nb(G) : G, sway);
+    },
+    beamCombo() {
+      const high = Math.random() < 0.5;
+      beam(R0, high);
+      if (ph >= 2) row(R0 + gapT, 9, high ? 'low' : 'hang');
+      if (ph === 3) beam(R0 + gapT * 2.1, !high);
+      stars(R0 + gapT * (ph === 3 ? 2.1 : ph === 2 ? 1 : 0) + 0.6, rnd(L3), sway);
+    },
+    crossfire() {                                         // tek boş şerit AYNI ZAMANDA ezilir: o şeritte zıplamak zorundasın
+      const A = rnd(L3);
+      row(R0, A, 'mixed');
+      slam(R0, A, ph === 3);
+      stars(R0 + (ph === 3 ? 1.25 : 0.7), A, sway);
+    },
+    zigSlams() {                                          // ezme şerit şerit yürür
+      const n = ph + 2;
+      let S = rnd(L3);
+      for (let i = 0; i < n; i++) {
+        const hot = ph === 3 ? L3.filter(x => x !== S) : [S];
+        hot.forEach((L, j) => slam(R0 + i * gapT * 0.8, L, false, ph >= 2 && i === n - 1 && j === 0));
+        S = nb(S);
+      }
+      stars(R0 + n * gapT * 0.8 + 0.2, other(S), sway);
+    },
+    gauntlet() {                                          // sadece 3. faz: lazer + çift ezme + sıra
+      beam(R0, false);
+      const S = rnd(L3);
+      L3.filter(x => x !== S).forEach((L, j) => slam(R0 + gapT * 1.2, L, true, j === 0));
+      row(R0 + gapT * 2.8, 9, 'mix3');
+      stars(R0 + gapT * 2.8 + 0.7, nb(S), true);
+    }
+  };
+  const pools = {
+    1: ['slamStars', 'rowStars', 'beamCombo'],
+    2: ['slamStars', 'rowStars', 'beamCombo', 'crossfire', 'zigSlams', 'crossfire'],
+    3: ['zigSlams', 'crossfire', 'gauntlet', 'beamCombo', 'slamStars', 'gauntlet']
+  };
+  const intro = ['slamStars', 'rowStars', 'beamCombo'];
   let kind = w < intro.length ? intro[w] : rnd(pools[ph]);
   if (w >= intro.length && kind === b.last) kind = rnd(pools[ph]);
   b.last = kind;
-  const base = b.ft + [0, 0.95, 0.8, 0.7][ph];
-  const step = [0, 0.62, 0.52, 0.44][ph];
-  // tek sıra: gapLane boş şerit (9 = boş şerit yok); kind: mixed (alçak/yüksek), low (zıpla), hang (kay), mix3 (alçak+yüksek+asma)
-  const row = (at, gapLane, rk) => {
-    if (rk === 'mix3') {
-      const tys = [rnd(LOW), rnd(TALL), 'asma'].sort(() => Math.random() - 0.5);
-      [-1, 0, 1].forEach((L, i) => b.q.push({ at, lane: L, ty: tys[i] }));
-      return;
-    }
-    for (const L of [-1, 0, 1]) {
-      if (L === gapLane) continue;
-      const ty = rk === 'low' ? rnd(LOW) : rk === 'hang' ? 'asma' : (Math.random() < 0.5 ? rnd(LOW) : rnd(TALL));
-      b.q.push({ at, lane: L, ty });
-    }
-  };
-  const nextGap = g0 => rnd([-1, 0, 1].filter(L => L !== g0 && Math.abs(L - g0) === 1));
-  let last = base, orbLane = 'cur', orbGap = 0.45;
-  if (kind === 'gap') {
-    let gl = rnd([-1, 0, 1]);
-    row(base, gl, 'mixed');
-    orbLane = gl;
-    if (ph >= 2) {                                    // ikinci sıra: boşluk yan şeride kayar
-      gl = nextGap(gl);
-      last = base + step;
-      row(last, gl, ph === 3 ? 'mix3' : 'mixed');
-      orbLane = ph === 3 ? 'cur' : gl;
-    }
-  } else if (kind === 'jump') {
-    row(base, 9, 'low');
-    orbLane = 'cur';
-    last = base;
-    orbGap = 0.6;
-    if (ph >= 2) { last = base + step * 1.2; row(last, rnd([-1, 0, 1]), 'low'); orbGap = 0.5; }
-  } else if (kind === 'slide') {
-    row(base, 9, 'hang');
-    orbLane = 'cur';
-    last = base;
-    orbGap = 0.55;
-    if (ph >= 2) { last = base + step * 1.2; row(last, rnd([-1, 0, 1]), 'mixed'); }
-  } else if (kind === 'mix') {
-    row(base, 9, 'mix3');
-    orbLane = 'cur';
-    last = base;
-    orbGap = 0.55;
-    if (ph >= 3) { last = base + step * 1.15; row(last, 9, 'mix3'); }
-  } else if (kind === 'combo') {
-    row(base, 9, 'low');                              // önce zıpla, hemen ardından şerit değiştir
-    const gl = rnd([-1, 0, 1]);
-    last = base + step * 1.15;
-    row(last, gl, 'mixed');
-    orbLane = gl;
-  } else {                                            // zig / rapid: şerit değiştirerek ilerle
-    const n = kind === 'rapid' ? 5 : ph + 2;
-    const st2 = kind === 'rapid' ? step * 0.72 : step;
-    let gl = rnd([-1, 0, 1]);
-    for (let i = 0; i < n; i++) {
-      row(base + i * st2, gl, i % 3 === 2 && ph >= 2 ? 'mix3' : 'mixed');
-      last = base + i * st2;
-      orbLane = gl;
-      gl = nextGap(gl);
-    }
+  P[kind]();
+  if (last && (ph >= 2 || w > 0)) {                                  // son yıldızı aldığın şerit hemen ezilir: toplayıp HEMEN kaçmalısın
+    slam(last.res + 0.4, last.lane, ph === 3, ph === 3);
+    if (ph === 3) row(last.res + 1.0, 9, rnd(['low', 'hang']));   // ardından zorunlu zıpla / kay
   }
-  b.q.push({ at: last + orbGap, lane: orbLane, orb: true });
-  if (ph >= 2) {                                      // yıldızı aldıktan hemen sonra yeni sıra: şerit değiştirmek zorundasın
-    const oL = orbLane === 'cur' ? 0 : orbLane;
-    const fl = nextGap(oL);
-    row(last + orbGap + 0.5, fl, 'mixed');
-  }
+  if (!b.hint) { b.hint = true; flashMessage('YILDIZLARI ZİNCİRLE TOPLA!'); }
   b.waveOn = true;
 }
 
+/* oyuncu hasar yer (engel ya da saldırı) */
 function bossHurt(o) {
   if (tryShield(o)) return;
   o.dead = 1;
   buzz(100);
   boss.lives--;
+  boss.hits++;
+  boss.chain = 0;
+  boss.trainBroken = true;
   const p = proj(0);
   spawnBurst(laneX(px, p), p.y - 160, 14, ['#ff4d4d', '#ffffff', '#ffd23f'], 620, 1300);
   if (boss.lives <= 0) {
     hit(o);
     return;
   }
-  inv = 1.6;
+  inv = 0.9;
   flash = Math.max(flash, 0.55);
   shake = 1;
   SFX.effect('smash');
   SFX.effect('bossOuch');
 }
 
+/* yıldız toplandı: zincire eklenir, zincir dolunca boss'a karşı saldırı çıkar */
 function bossOrb(o) {
+  const b = boss;
   o.dead = 1;
+  SFX.effect('orb');
+  flash = Math.max(flash, 0.2);
+  if (o.tr !== b.trainId || b.trainBroken) return;
   const p = proj(0);
   const jH = jumpT >= 0 ? Math.sin(Math.PI * jumpT) * jumpHt : 0;
-  boss.counter = { t: 0, x0: laneX(px, p), y0: p.y - 220 - jH, trail: [] };
-  SFX.effect('orb');
-  flash = Math.max(flash, 0.25);
+  b.chain++;
+  if (b.chain >= b.need) {
+    b.chain = 0;
+    b.counter = { t: 0, x0: laneX(px, p), y0: p.y - 220 - jH, trail: [] };
+    flashMessage('ZİNCİR TAMAM!');
+  } else {
+    spawnBurst(laneX(px, p), p.y - 200 - jH, 10, ['#ffd23f', '#ffffff'], 500, 1100);
+    SFX.tone(660 + 220 * b.chain, 990 + 220 * b.chain, 0.12, 'triangle', 0.1);
+  }
+}
+
+/* yıldız kaçırıldı: zincir kopar; 3. fazda boss iyileşir */
+function starMiss(o) {
+  const b = boss;
+  if (o.tr !== b.trainId || b.trainBroken) return;
+  b.trainBroken = true;
+  b.chain = 0;
+  if (bossPhase(b) >= 2 && b.heals < 3 && b.hp < BOSS_HP) {
+    b.heals++;
+    b.hp++;
+    flashMessage('ZİNCİR KOPTU! BOSS İYİLEŞİYOR!');
+    SFX.effect('bossRage');
+    spawnBurst(VP, BOSS_FEET - 300, 22, ['#7dffb0', '#ffffff', '#b6ffd2'], 700, 1300);
+  } else {
+    flashMessage('ZİNCİR KOPTU!');
+    SFX.effect('lose');
+  }
 }
 
 function bossDamage() {
   const b = boss;
   b.counter = null;
   b.hp--;
+  b.idle = 0;
+  b.furyMsg = false;
   b.segFlash[Math.max(0, b.hp)] = 1;
   b.flinch = 1;
   b.freeze = 0.07;
@@ -2293,6 +2359,7 @@ function bossDamage() {
     b.ph = 'defeat';
     b.t = 0;
     b.q = [];
+    b.atk = [];
     b.flags = {};
     objs = [];
     const im = IMG.muhammed;
@@ -2331,6 +2398,25 @@ function bossMusic(dt) {
       const lead = [440, 523, 659, 523][(i - 1) / 2];
       SFX.tone(lead, lead, step * 0.8, 'square', 0.02);
     }
+  }
+}
+
+/* ezme / lazer çarpma anı */
+function atkImpact(a, jh) {
+  const p = proj(0.4);
+  const flying = jumpHt > YAV_JUMP_H - 1 && jh > 0.52;
+  a.fx = 1;
+  if (a.k === 'slam') {
+    SFX.effect('smash');
+    shake = Math.max(shake, 0.6);
+    boss.rings.push({ x: laneX(a.lane, p), y: p.y, t: 0 });
+    spawnBurst(laneX(a.lane, p), p.y - 20, 12, ['#ff4d4d', '#ffd23f', '#ffffff'], 560, 1200);
+    if (inv <= 0 && !flying && Math.abs(px - a.lane) < 0.6 && jh < 0.35) bossHurt({ ty: 'pano', lane: a.lane, d: 0, bs: true, dead: 0 });
+  } else {
+    SFX.effect('whoosh');
+    shake = Math.max(shake, 0.35);
+    const safe = flying || (a.high ? slideT > 0 : jh > 0.35);
+    if (inv <= 0 && !safe) bossHurt({ ty: 'pano', lane: Math.round(px), d: 0, bs: true, dead: 0 });
   }
 }
 
@@ -2441,15 +2527,18 @@ function updateBoss(dt) {
 
   /* fight */
   b.ft += sdt;
+  b.idle += sdt;
   bossMusic(dt);
   let threw = false;
   const rest = [];
   for (const it of b.q) {
     if (b.ft < it.at) { rest.push(it); continue; }
-    if (it.orb) {
-      const L = it.lane === 'cur' ? clamp(Math.round(px), -1, 1) : it.lane;
-      objs.push({ ty: 'borb', lane: L, d: 15, bs: true, orb: true });
-      if (!b.hint) { b.hint = true; flashMessage('YILDIZI TOPLA!'); }
+    if (it.k) {                                            // ezme / lazer: uyarı başlar
+      b.atk.push({ k: it.k, lane: it.lane, high: it.high, warn: it.warn, rep: it.rep, chase: it.chase, t: 0, n: 0, fx: 0 });
+      SFX.tone(it.k === 'beam' ? 1100 : 220, it.k === 'beam' ? 1100 : 160, 0.12, 'square', 0.05);
+      threw = true;
+    } else if (it.orb) {
+      objs.push({ ty: 'borb', lane: it.lane, to: it.to, d: 15, bs: true, orb: true, tr: it.tr });
     } else {
       objs.push({ ty: it.ty, lane: it.lane, d: 15, bs: true });
       threw = true;
@@ -2458,13 +2547,17 @@ function updateBoss(dt) {
   b.q = rest;
   if (threw) { b.thr = 0; SFX.effect('bossThrow'); }
 
-  const SS = [0, 19, 23, 27][bossPhase(b)];
+  const SS = BSPEED[bossPhase(b)];
   const cl = Math.round(px);
   for (const o of objs) {
     if (!o.bs || o.dead) continue;
     o.d -= SS * sdt;
     if (o.orb) {
-      if (o.lane === cl && o.d < 0.9 && o.d > -0.4 && jh < 0.5) bossOrb(o);
+      if (o.to !== undefined && o.lane !== o.to && o.d < 6.8) {          // 3. faz: yıldız son anda kayar
+        o.lane += Math.sign(o.to - o.lane) * Math.min(Math.abs(o.to - o.lane), 6 * sdt);
+      }
+      if (Math.abs(o.lane - px) < 0.5 && o.d < 0.9 && o.d > -0.4 && jh < 0.5) bossOrb(o);
+      else if (o.d <= -0.4 && !o.miss) { o.miss = 1; starMiss(o); }
       continue;
     }
     if (o.lane !== cl || o.d > 0.6 || o.d < -0.45) continue;
@@ -2477,6 +2570,22 @@ function updateBoss(dt) {
     if (st !== 'play') return;
   }
   objs = objs.filter(o => !o.dead && o.d > -1.3);
+
+  for (const a of b.atk.slice()) {                         // ezme / lazer zamanlayıcıları
+    a.t += sdt;
+    a.fx = Math.max(0, a.fx - dt * 2.6);
+    const times = a.rep ? [a.warn, a.warn + 0.55] : [a.warn];
+    if (a.n < times.length && a.t >= times[a.n]) {
+      a.n++;
+      atkImpact(a, jh);
+      if (st !== 'play') return;
+      if (a.chase && a.n === 1) {                          // kovalayan ezme: durduğun şeride yeniden vurur
+        b.atk.push({ k: 'slam', lane: clamp(Math.round(px), -1, 1), warn: 0.6, rep: false, chase: false, t: 0, n: 0, fx: 0 });
+        SFX.tone(220, 160, 0.12, 'square', 0.05);
+      }
+    }
+  }
+  b.atk = b.atk.filter(a => a.t < a.warn + (a.rep ? 1.1 : 0.6));
 
   if (b.counter) {
     const c = b.counter;
@@ -2491,13 +2600,98 @@ function updateBoss(dt) {
     }
   }
 
-  const active = b.q.length || objs.some(o => o.bs && !o.dead) || b.counter;
+  if (b.idle > 24 && !b.furyMsg) { b.furyMsg = true; flashMessage('BOSS ÖFKELENİYOR! HIZLANDI!'); SFX.effect('bossRage'); }
+  const active = b.q.length || b.atk.length || objs.some(o => o.bs && !o.dead) || b.counter;
   if (!active) {
-    if (b.waveOn) { b.waveOn = false; b.cd = [0, 0.9, 0.6, 0.35][bossPhase(b)]; }
+    if (b.waveOn) { b.waveOn = false; b.cd = [0, 0.6, 0.35, 0.2][bossPhase(b)] * (b.idle > 24 ? 0.5 : 1); }
     b.cd -= sdt;
     if (b.cd <= 0) startWave();
   }
 }
+
+/* yeni saldırıların çizimi (ezme şeridi, lazer, yıldız zinciri sayacı) */
+function drawBossAttacks() {
+  const b = boss;
+  if (!b || b.ph !== 'fight') return;
+  const pulse = 0.5 + 0.5 * Math.sin(t * 22);
+  for (const a of b.atk) {
+    const k = clamp(a.t / a.warn, 0, 1);
+    g.save();
+    if (a.k === 'slam') {
+      const p0 = proj(0.2), p1 = proj(15);
+      const al = a.n ? 0.1 + 0.55 * a.fx : 0.12 + 0.32 * k * (0.6 + 0.4 * pulse);
+      g.fillStyle = 'rgba(255,40,40,' + al + ')';
+      g.beginPath();
+      g.moveTo(laneX(a.lane - 0.46, p1), p1.y);
+      g.lineTo(laneX(a.lane + 0.46, p1), p1.y);
+      g.lineTo(laneX(a.lane + 0.46, p0), p0.y);
+      g.lineTo(laneX(a.lane - 0.46, p0), p0.y);
+      g.closePath();
+      g.fill();
+      if (!a.n) {                                          // daralan hedef halkası
+        const pc = proj(1.4), cx = laneX(a.lane, pc), r = (2 / 3) * pc.h * 0.5 * (1.9 - 0.9 * k);
+        g.strokeStyle = 'rgba(255,235,235,.92)';
+        g.lineWidth = 6;
+        g.beginPath();
+        g.ellipse(cx, pc.y - 12, r, r * 0.3, 0, 0, 7);
+        g.stroke();
+        g.fillStyle = 'rgba(255,60,60,' + (0.25 + 0.4 * k) + ')';
+        g.beginPath();
+        g.ellipse(cx, pc.y - 12, r * 0.55, r * 0.17, 0, 0, 7);
+        g.fill();
+      }
+    } else {
+      const p = proj(0.6), y = a.high ? p.y - 365 * p.sc : p.y - 70 * p.sc;
+      const rgb = a.high ? '90,190,255' : '255,205,60';
+      if (!a.n) {
+        g.strokeStyle = 'rgba(' + rgb + ',' + (0.35 + 0.5 * k) + ')';
+        g.lineWidth = 6 + 8 * k;
+        g.setLineDash([46, 30]);
+        g.lineDashOffset = -t * 260;
+        g.beginPath();
+        g.moveTo(0, y);
+        g.lineTo(W, y);
+        g.stroke();
+        g.setLineDash([]);
+        bossText(a.high ? 'KAY!' : 'ZIPLA!', W / 2, y - 54, 64, '#ffffff', a.high ? '#1c5ea8' : '#a56a00', 6);
+      } else {
+        const th = 20 + 110 * a.fx;
+        g.fillStyle = 'rgba(' + rgb + ',' + (0.25 + 0.7 * a.fx) + ')';
+        g.fillRect(0, y - th / 2, W, th);
+        g.fillStyle = 'rgba(255,255,255,' + 0.9 * a.fx + ')';
+        g.fillRect(0, y - th / 6, W, th / 3);
+      }
+    }
+    g.restore();
+  }
+  if (b.need) {                                            // yıldız zinciri sayacı
+    g.save();
+    bossText('ZİNCİR', 540, 346, 26, '#ffd23f', '#12060a', 3, 140);
+    for (let i = 0; i < b.need; i++) {
+      const x = 640 + i * 46, on = i < b.chain;
+      g.fillStyle = on ? '#ffd23f' : 'rgba(20,10,16,.75)';
+      g.strokeStyle = on ? '#ffffff' : '#7a6a2a';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.arc(x, 346, 15, 0, 7);
+      g.fill();
+      g.stroke();
+    }
+    g.restore();
+  }
+}
+
+/* eski drawBossFloor'u koru, üstüne yeni çizimleri ekle (eskiyi silmene gerek yok) */
+const drawBossFloorOld = drawBossFloor;
+drawBossFloor = function () {
+  const b = boss;
+  if (!b) return;
+  const q = b.q;
+  b.q = q.filter(it => it.orb || it.ty);                   // eski çizici sadece engel/yıldız satırlarını tanır
+  try { drawBossFloorOld(); } finally { b.q = q; }
+  drawBossAttacks();
+};
+/* ===================== YENİ BOSS SAVAŞI BİTİŞ ===================== */
 
 function bossPose(b) {
   const o = { vis: true, dx: 0, dy: 0, sx: 1, sy: 1, rot: 0 };
