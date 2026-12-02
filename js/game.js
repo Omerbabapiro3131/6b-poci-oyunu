@@ -19,6 +19,12 @@ const BOSS_EVERY = 6000, BOSS_HP = 5, BOSS_LIVES = 1, BOSS_REWARD = 60;
 const BOSS_FEET = 860, BOSS_H = 560;
 const cv = document.getElementById('c');
 const g = cv.getContext('2d');
+let LOWFX = false;      // FPS düşerse ışıma (shadowBlur) otomatik kapanır; oynanış aynı kalır
+{
+  const sb = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'shadowBlur');
+  if (sb && sb.set) Object.defineProperty(g, 'shadowBlur', { configurable: true, get() { return sb.get.call(g); }, set(v) { sb.set.call(g, LOWFX ? 0 : v); } });
+}
+let fpsN = 0, fpsSum = 0, fpsSkip = 90;
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = a => a[Math.floor(Math.random() * a.length)];
@@ -1155,10 +1161,9 @@ function drawParticles(dt) {  for (const q of particles) {
   g.globalAlpha = 1;
 }
 
-/* ---------- world ---------- */
-function drawWorld() {
-  const off = st === 'menu' ? menuScroll : scroll;
-
+/* sabit arka plan: bir kez çizilir, sonra tek drawImage ile basılır (telefon performansı) */
+let BGC = null;
+function drawBgStatic(g) {
   const im = IMG.sinif;
   if (im && im.complete && im.naturalWidth) {
     const s = Math.max(W / im.naturalWidth, H / im.naturalHeight);
@@ -1228,6 +1233,18 @@ function drawWorld() {
     g.lineTo(VP + side * botHalf, H);
     g.stroke();
   }
+}
+/* ---------- world ---------- */
+function drawWorld() {
+  const off = st === 'menu' ? menuScroll : scroll;
+
+  const im0 = IMG.sinif;
+  if (im0 && im0.complete && im0.naturalWidth) {
+    if (!BGC) { BGC = document.createElement('canvas'); BGC.width = W; BGC.height = H; drawBgStatic(BGC.getContext('2d')); }
+    g.drawImage(BGC, 0, 0);
+  } else drawBgStatic(g);
+  const botH = 47 + 470 * ((H - HOR) / 1175);
+  const topHalf = (2 / 3) * 47, botHalf = (2 / 3) * botH;
   if (XMAS) drawCandyEdge(off);
 
   g.fillStyle = XMAS ? 'rgba(70,92,140,.42)' : 'rgba(255,255,255,.5)';
@@ -1254,16 +1271,22 @@ function drawWorld() {
 }
 
 /* ---------- YILBAŞI: kar, şeker bastonu, kızak, şapka ---------- */
+let FVC = null;
 const SNOW = [];
 for (let i = 0; i < 150; i++) SNOW.push({ x: Math.random() * W, y: Math.random() * H, z: Math.random(), ph: Math.random() * 6.28 });
 function drawSnow(dt) {
   if (!XMAS) return;
   g.save();
-  const fv = g.createRadialGradient(W / 2, H / 2, H * 0.34, W / 2, H / 2, H * 0.76);
-  fv.addColorStop(0, 'rgba(210,228,255,0)');
-  fv.addColorStop(1, 'rgba(210,228,255,.24)');
-  g.fillStyle = fv;
-  g.fillRect(0, 0, W, H);
+  if (!FVC) {
+    FVC = document.createElement('canvas'); FVC.width = W; FVC.height = H;
+    const x = FVC.getContext('2d');
+    const fv = x.createRadialGradient(W / 2, H / 2, H * 0.34, W / 2, H / 2, H * 0.76);
+    fv.addColorStop(0, 'rgba(210,228,255,0)');
+    fv.addColorStop(1, 'rgba(210,228,255,.24)');
+    x.fillStyle = fv;
+    x.fillRect(0, 0, W, H);
+  }
+  g.drawImage(FVC, 0, 0);
   g.fillStyle = '#ffffff';
   for (const f of SNOW) {
     f.y += (60 + f.z * 190) * dt;
@@ -4310,7 +4333,12 @@ function render(dt) {
 let last = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const raw = now - last;
+  if (!LOWFX && raw < 500) {
+    if (fpsSkip > 0) fpsSkip--;
+    else { fpsSum += raw; if (++fpsN >= 45) { if (fpsSum / fpsN > 22) LOWFX = true; fpsN = 0; fpsSum = 0; } }
+  }
+  const dt = Math.min(0.05, raw / 1000);
   last = now;
   t += dt;
   if (st === 'play') updatePlay(dt);
