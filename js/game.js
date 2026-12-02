@@ -1095,6 +1095,7 @@ function drawSprite(name, x, feetY, h, alpha = 1, rot = 0, flip = 1) {
   g.rotate(rot);
   g.scale(flip, 1);
   g.drawImage(im, -w / 2, -h, w, h);
+  santaHatRect(name, -w / 2, -h, w, h);
   g.restore();
 }
 function drawStar(x, y, r, spin) {
@@ -1365,26 +1366,40 @@ function drawSleigh() {                                      // gökyüzünde No
   }
   g.restore();
 }
-const HAT = { kosan: [0.125, 0.457, 0.143], yavuz: [0.15, 0.427, 0.17], merve: [0.073, 0.476, 0.22], ahmet: [0.136, 0.478, 0.163] };
-function drawSantaHat(spr, x, y, h, rot, alpha) {            // koşucunun kafasına Noel Baba şapkası
-  const hd = HAT[spr], im = IMG[spr];
-  if (!hd || !im || !im.naturalWidth) return;
-  const sw = h * im.width / im.height, hw2 = hd[2] * sw * 1.35, hh2 = hw2 * 0.95;
+/* ---------- YILBAŞI ŞAPKASI: oyundaki tüm karakterler ----------
+   HAT[anahtar] = [kafa üstü (resim yüksekliğine oran), kafa merkezi x (genişliğe oran), kafa genişliği (genişliğe oran)]
+   Anahtar IMG anahtarıdır. Şapka istemediğin karakteri tablodan sil (uçaklar: poci / yakalanmis zaten yok). */
+const HAT = {
+  kosan: [0.125, 0.457, 0.143], yavuz: [0.15, 0.427, 0.17], merve: [0.073, 0.476, 0.22], ahmet: [0.136, 0.478, 0.163],
+  seyit: [0.288, 0.476, 0.114], emir: [0.094, 0.46, 0.105], duran: [0.187, 0.523, 0.13], niyazi: [0.056, 0.493, 0.235],
+  mustafa: [0.0, 0.51, 0.34], cemre: [0.077, 0.55, 0.22], buglem: [0.042, 0.52, 0.2], elif: [0.075, 0.455, 0.21],
+  ezra: [0.0, 0.52, 0.29], muhammed: [0.04, 0.44, 0.26], bugra: [0.0, 0.45, 0.22], kutay: [0.041, 0.51, 0.25],
+  kid67: [0.06, 0.5, 0.34]
+};
+function hatShape(hw) {                                      // orijin = şapkanın taban ortası; hw = taban genişliği
+  const hh = hw * 0.95;
   g.save();
-  g.globalAlpha = alpha;
-  g.translate(x, y);
-  g.rotate(rot);
-  g.translate((hd[1] - 0.5) * sw, -h + hd[0] * h + hw2 * 0.12);
-  g.rotate(-0.12);
+  g.shadowBlur = 0;
   g.fillStyle = '#e63946';
   g.beginPath();
-  g.moveTo(-hw2 / 2, 0);
-  g.quadraticCurveTo(-hw2 * 0.3, -hh2 * 0.95, hw2 * 0.42, -hh2 * 0.78);
-  g.quadraticCurveTo(hw2 * 0.3, -hh2 * 0.25, hw2 / 2, 0);
+  g.moveTo(-hw / 2, 0);
+  g.quadraticCurveTo(-hw * 0.3, -hh * 0.95, hw * 0.42, -hh * 0.78);
+  g.quadraticCurveTo(hw * 0.3, -hh * 0.25, hw / 2, 0);
   g.closePath(); g.fill();
   g.fillStyle = '#ffffff';
-  rr(-hw2 * 0.56, -hw2 * 0.1, hw2 * 1.12, hw2 * 0.22, hw2 * 0.11); g.fill();
-  g.beginPath(); g.arc(hw2 * 0.44, -hh2 * 0.78, hw2 * 0.13, 0, 7); g.fill();
+  rr(-hw * 0.56, -hw * 0.1, hw * 1.12, hw * 0.22, hw * 0.11); g.fill();
+  g.beginPath(); g.arc(hw * 0.44, -hh * 0.78, hw * 0.13, 0, 7); g.fill();
+  g.restore();
+}
+/* (x, y) = çizilen resmin SOL-ÜST köşesi, w/h = çizilen boyut. Resmi çizdiğin dönüşümün (rotate/scale) İÇİNDE çağır. */
+function santaHatRect(key, x, y, w, h) {
+  const hd = XMAS && HAT[key];
+  if (!hd) return;
+  const hw = hd[2] * w * 1.35;
+  g.save();
+  g.translate(x + hd[1] * w, y + hd[0] * h + hw * 0.2);
+  g.rotate(-0.12);
+  hatShape(hw);
   g.restore();
 }
 /* ---------- props ---------- */
@@ -1621,6 +1636,13 @@ function drawPowerup(imgName, x, y, r, alpha) {
   g.beginPath();
   g.arc(x, y, r * 1.18, t * 3, t * 3 + 4.2);
   g.stroke();
+  if (XMAS) {
+    g.save();
+    g.translate(x + r * 0.2, y - r * 0.92);
+    g.rotate(-0.32);
+    hatShape(r * 1.05);
+    g.restore();
+  }
   g.restore();
 }
 
@@ -1906,7 +1928,6 @@ function drawPlayer() {
   const pal = inv > 0 ? (Math.sin(t * 30) > 0 ? 1 : 0.35) : 1;
   if (slideT > 0 && !fallen) drawPosed(spr, x, y, 380, pal, rot + 0.28, 1.12, 0.6);
   else drawSprite(spr, x, y, 380, pal, rot);
-  if (XMAS && !fallen && !(slideT > 0)) drawSantaHat(spr, x, y, 380, rot, pal);
   g.restore();
   if (XMAS && st === 'play' && jumpT < 0 && flyH < 0.1 && Math.random() < 0.55) {
     particles.push({ x: x + (Math.random() - 0.5) * 70, y: p.y - 6, vx: (Math.random() - 0.5) * 90, vy: -50 - Math.random() * 90, life: 0.3 + Math.random() * 0.3, col: '#ffffff', sz: 5 + Math.random() * 7, g: 320 });
@@ -2557,6 +2578,7 @@ function drawBoss() {
     g.rotate(o.rot);
     g.scale(o.sx, o.sy);
     g.drawImage(im, -w / 2, -BOSS_H, w, BOSS_H);
+    if (!b.shards) santaHatRect('muhammed', -w / 2, -BOSS_H, w, BOSS_H);
     g.restore();
     if (b.flinch > 0) {
       const tc = tinted('muhammed', '#ff2a2a');
@@ -2880,6 +2902,7 @@ function drawPosed(name, x, feetY, h, alpha, rot, sx = 1, sy = 1) {
   g.rotate(rot);
   g.scale(sx, sy);
   g.drawImage(im, -w / 2, -h, w, h);
+  santaHatRect(name, -w / 2, -h, w, h);
   g.restore();
 }
 
@@ -3701,6 +3724,7 @@ function drawEmirPrayer(x, feetY, h, pose) {
   g.translate(x, feetY - legH);
   g.rotate(pose.rot);
   g.drawImage(im, 0, 0, W0, cut + ov, -w / 2, -topH, w, topH + ov * (topH / cut));
+  santaHatRect('emir', -w / 2, -topH, w, h);
   g.restore();
 }
 
@@ -4393,6 +4417,26 @@ const sBtn = (id, label, dim) =>
   '<button class="b b2" id="' + id + '" style="width:26cqw;height:5.4cqh;font-size:2cqh;flex:none' + (dim ? ';opacity:.5' : '') + '">' + label + '</button>';
 const walletP = () => '<p>6/B CÜZDANIN: <b style="color:#ffd23f">' + prof.wallet + '</b></p>';
 
+const HAT_SVG = '<svg viewBox="-0.6 -0.95 1.2 1.1" xmlns="http://www.w3.org/2000/svg"><path d="M-0.5 0Q-0.3 -0.9025 0.42 -0.741Q0.3 -0.2375 0.5 0Z" fill="#e63946"/><rect x="-0.56" y="-0.1" width="1.12" height="0.22" rx="0.11" fill="#fff"/><circle cx="0.44" cy="-0.741" r="0.13" fill="#fff"/></svg>';
+(function () {                                               // kart şapkası için stil (style.css'e dokunmaya gerek yok)
+  const st = document.createElement('style');
+  st.textContent = '.char-art{position:relative;overflow:visible!important}.card-hat{position:absolute;pointer-events:none;z-index:2}.card-hat svg{width:100%;height:100%;overflow:visible}';
+  document.head.appendChild(st);
+})();
+function placeCardHat(img, tries = 0) {                      // <img> içindeki karakterin kafasına şapka koyar
+  const hd = XMAS && HAT[img.dataset.hat];
+  if (!hd || !img.parentNode) return;
+  const bw = img.clientWidth, bh = img.clientHeight, nw = img.naturalWidth, nh = img.naturalHeight;
+  if (!bw || !nw) { if (tries < 25) setTimeout(() => placeCardHat(img, tries + 1), 80); return; }
+  const sc = Math.min(bw / nw, bh / nh), dw = nw * sc, dh = nh * sc;
+  const dx = img.offsetLeft + (bw - dw) / 2, dy = img.offsetTop + (bh - dh) / 2;
+  const S = hd[2] * dw * 1.35, ax = dx + hd[1] * dw, ay = dy + hd[0] * dh + S * 0.2;
+  const el = document.createElement('div');
+  el.className = 'card-hat';
+  el.innerHTML = HAT_SVG;
+  el.style.cssText = 'width:' + S * 1.2 + 'px;height:' + S * 1.1 + 'px;left:' + (ax - S * 0.6) + 'px;top:' + (ay - S * 0.95) + 'px;transform-origin:' + S * 0.6 + 'px ' + S * 0.95 + 'px;transform:rotate(-6.9deg)';
+  img.parentNode.appendChild(el);
+}
 function openChars() {
   let h = '<h2>KARAKTER SEÇİMİ</h2>' + walletP() +
     '<div class="char-grid">';
@@ -4400,13 +4444,14 @@ function openChars() {
     const have = owned(c.id), sel = prof.ch === c.id;
     const avatar = c.img || (c.spr === 'kosan' ? 'kosan.png' : c.spr === 'yavuz' ? 'yavuz.png' : 'merve.png');
     h += '<div class="char-card' + (sel ? ' selected' : '') + '">' +
-      '<div class="char-art"><img src="assets/img/' + avatar + '" alt="' + c.name + '"></div>' +
+      '<div class="char-art"><img src="assets/img/' + avatar + '" alt="' + c.name + '" data-hat="' + c.spr + '"></div>' +
       '<div class="char-info"><b>' + c.name + '</b><small>' + c.desc + '</small></div>' +
       '<button class="b b2 char-action" id="ch_' + c.id + '">' +
       (sel ? 'SEÇİLİ' : have ? 'SEÇ' : '★ ' + c.cost) + '</button></div>';
   }
   h += '</div><button class="b b2" id="chBack">KAPAT</button>';
   openModal(h);
+  for (const im of document.querySelectorAll('.char-art img[data-hat]')) placeCardHat(im);
   for (const c of CHARS) {
     $('ch_' + c.id).onclick = () => {
       if (!owned(c.id)) {
