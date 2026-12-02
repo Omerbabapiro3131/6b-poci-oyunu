@@ -5684,14 +5684,23 @@ updateHud();
 /* ---------- uygulama olarak yükle (PWA) ---------- */
 const standalone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
 const iosDevice = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+const XMAS_ICON = 'xmas1';   // yılbaşı logosu sürümü
+const getIconFlag = () => { try { return localStorage.getItem('sixb_icon') === XMAS_ICON; } catch (e) { return false; } };
+const setIconFlag = () => { try { localStorage.setItem('sixb_icon', XMAS_ICON); } catch (e) {} };
+if (standalone && /[?&]v=xmas\b/.test(location.search)) setIconFlag();   // yeni (yılbaşı logolu) uygulamadan açıldı
+let wasInstalled = false;
+try { wasInstalled = standalone || localStorage.getItem('sixb_installed') === '1'; } catch (e) {}
+const needLogo = wasInstalled && !getIconFlag();   // eskiden kurmuş ama yılbaşı logosu gelmemiş
+function setInstallLabel() { $('installBtn').textContent = needLogo ? '🎄 LOGOYU EKLE' : 'UYGULAMA OLARAK YÜKLE'; }
+setInstallLabel();
 let installEvt = window.__bip || null;
 let installWaiters = [];
 
 function bip(e) {
   e.preventDefault();
   installEvt = e;
-  try { localStorage.removeItem('sixb_installed'); } catch (err) {}
-  $('installBtn').hidden = false;
+  if (!needLogo) { try { localStorage.removeItem('sixb_installed'); } catch (err) {} }
+  $('installBtn').hidden = getIconFlag();
   const w = installWaiters;
   installWaiters = [];
   for (const f of w) f(e);
@@ -5713,11 +5722,22 @@ function waitInstall(ms) {
     }, ms);
   });
 }
+function logoHelp() {
+  openModal('<h2>LOGOYU EKLE</h2><p>Yılbaşı logolu uygulamayı kurmak için oyunu <b>tarayıcıdan</b> (Chrome / Safari) aç ve <b>LOGOYU EKLE</b> düğmesine bas. Eski uygulamayı sonra silebilirsin.</p><button class="b b1" id="insClose">TAMAM</button>');
+  $('insClose').onclick = closeModal;
+}
 async function promptInstall() {
+  if (standalone && needLogo) { logoHelp(); return; }
   let evt = installEvt;
   if (!evt) evt = await waitInstall(2000);
   if (!evt) {
-    if (iosDevice) iosHelp();
+    if (iosDevice) {
+      if (needLogo && !/[?&]v=xmas\b/.test(location.search)) { location.href = './?v=xmas#ios'; return; }
+      iosHelp();
+    } else if (needLogo) {
+      openModal('<h2>LOGOYU EKLE</h2><p>Tarayıcı menüsünden (<b>⋮</b>) <b>Uygulamayı yükle</b> / <b>Ana ekrana ekle</b> seçeneğine bas. Yılbaşı logolu yeni uygulama kurulur, eskisini silebilirsin.</p><button class="b b1" id="insClose">TAMAM</button>');
+      $('insClose').onclick = closeModal;
+    }
     return;
   }
   installEvt = null;
@@ -5732,6 +5752,7 @@ async function promptInstall() {
     const res = await evt.userChoice;
     if (res && res.outcome === 'accepted') {
       try { localStorage.setItem('sixb_installed', '1'); } catch (e) {}
+      setIconFlag();
       $('installBtn').hidden = true;
     }
   } catch (e) {}
@@ -5739,13 +5760,17 @@ async function promptInstall() {
 addEventListener('appinstalled', () => {
   installEvt = null;
   try { localStorage.setItem('sixb_installed', '1'); } catch (e) {}
+  setIconFlag();
   $('installBtn').hidden = true;
 });
 $('installBtn').onclick = promptInstall;
 try {
-  if (installEvt) localStorage.removeItem('sixb_installed');
-  if (standalone || localStorage.getItem('sixb_installed') === '1') $('installBtn').hidden = true;
+  if (installEvt && !needLogo) localStorage.removeItem('sixb_installed');
+  // LOGOYU EKLE gerekiyorsa buton hep görünür; yılbaşı logosu zaten varsa gizli
+  if (getIconFlag() || (!needLogo && (standalone || localStorage.getItem('sixb_installed') === '1'))) $('installBtn').hidden = true;
+  else if (needLogo) $('installBtn').hidden = false;
 } catch (e) {}
+if (iosDevice && !standalone && location.hash === '#ios' && /[?&]v=xmas\b/.test(location.search)) setTimeout(iosHelp, 1200);
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
