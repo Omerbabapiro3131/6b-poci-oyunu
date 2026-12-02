@@ -15,7 +15,7 @@ const RARE_DEF = {
   buglem: 'BUĞLEM', elif: 'ELİF İREM', ezra: 'EZRA ZEREN', kutay: 'KUTAY', bugra: 'AHMET BUĞRA', merve: 'MERVE MİNA', cemre: 'CEMRE BEREN'
 };      // Niyazi: geri itme (m) ve animasyon süresi
 const JUMP_H = 260, JUMP_LEN = 0.72, YAV_JUMP_H = 640, YAV_JUMP_LEN = 0.98;
-const BOSS_EVERY = 6000, BOSS_HP = 7, BOSS_LIVES = 1, BOSS_REWARD = 60;
+const BOSS_EVERY = 6000, BOSS_HP = 5, BOSS_LIVES = 1, BOSS_REWARD = 60;
 const BOSS_FEET = 860, BOSS_H = 560;
 const cv = document.getElementById('c');
 const g = cv.getContext('2d');
@@ -2185,7 +2185,7 @@ function endBoss() {
   updateHud();
 }
 
-function bossPhase(b) { return b.hp > 4 ? 1 : b.hp > 2 ? 2 : 3; }
+function bossPhase(b) { return b.hp > 3 ? 1 : b.hp > 2 ? 2 : 3; }
 function startWave() {
   const b = boss;
   const ph = bossPhase(b);
@@ -2322,7 +2322,7 @@ function bossDamage() {
     SFX.effect('bossRage');
     return;
   }
-  if (b.hp === 4 && !b.rage) {
+  if (b.hp === 3 && !b.rage) {
     b.rage = true;
     flashMessage('MUHAMMED ALİ ÖFKELENDİ!');
     SFX.effect('bossRage');
@@ -5729,14 +5729,11 @@ function logoHelp() {
 async function promptInstall() {
   if (standalone && needLogo) { logoHelp(); return; }
   let evt = installEvt;
-  if (!evt) evt = await waitInstall(2000);
+  if (!evt) evt = await waitInstall(needLogo ? 4000 : 2000);
   if (!evt) {
     if (iosDevice) {
       if (needLogo && !/[?&]v=xmas\b/.test(location.search)) { location.href = './?v=xmas#ios'; return; }
       iosHelp();
-    } else if (needLogo) {
-      openModal('<h2>LOGOYU EKLE</h2><p>Tarayıcı menüsünden (<b>⋮</b>) <b>Uygulamayı yükle</b> / <b>Ana ekrana ekle</b> seçeneğine bas. Yılbaşı logolu yeni uygulama kurulur, eskisini silebilirsin.</p><button class="b b1" id="insClose">TAMAM</button>');
-      $('insClose').onclick = closeModal;
     }
     return;
   }
