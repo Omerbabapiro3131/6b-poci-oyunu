@@ -1,8 +1,10 @@
-const CACHE = 'sixb-run-v44';
+const CACHE = 'sixb-run-v45';
 
 const CORE = [
   './index.html',
   './manifest-6b.webmanifest',
+  './assets/icons/icon-xmas-192.png',
+  './assets/icons/icon-xmas-512.png',
   './css/style.css',
   './js/config.js',
   './js/audio.js',
