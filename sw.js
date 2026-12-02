@@ -1,4 +1,4 @@
-const CACHE = 'sixb-run-v46';
+const CACHE = 'sixb-run-v47';
 
 const CORE = [
   './index.html',
