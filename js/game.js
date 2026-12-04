@@ -5558,45 +5558,120 @@ function adminLogin() {
   $('admCancel').onclick = () => { adminPass = ''; closeModal(); };
 }
 
+let adminTab = 'dist';
+async function sbPlayers(limit = 100) {
+  const r = await fetch(SB_URL + '/rest/v1/players?select=player_id,name,elo,wins,losses&order=elo.desc,wins.desc&limit=' + limit, { headers: sbHeaders(), cache: 'no-store' });
+  if (!r.ok) throw new Error('pl ' + r.status);
+  const data = await r.json();
+  return Array.isArray(data) ? data : [];
+}
 async function adminPanel() {
-  openModal('<h2>YÖNETİCİ MODU</h2><p>YÜKLENİYOR…</p>' + lbCloseBtn);
+  const tabs = '<div class="lbtabs"><button class="lbtab' + (adminTab === 'dist' ? ' on' : '') + '" id="atM">METRE</button><button class="lbtab' + (adminTab === 'elo' ? ' on' : '') + '" id="atE">ELO</button></div>';
+  const bindTabs = () => {
+    if ($('atM')) $('atM').onclick = () => { adminTab = 'dist'; adminPanel(); };
+    if ($('atE')) $('atE').onclick = () => { adminTab = 'elo'; adminPanel(); };
+  };
+  openModal('<h2>YÖNETİCİ MODU</h2>' + tabs + '<p>YÜKLENİYOR…</p>' + lbCloseBtn);
   $('mp').dataset.mode = 'admin';
   $('cl').onclick = closeModal;
+  bindTabs();
+  const tab = adminTab;
   let top;
   try {
-    top = await sbTop(100);
+    top = tab === 'elo' ? await sbPlayers(100) : await sbTop(100);
   } catch (e) {
     if ($('mp').dataset.mode !== 'admin' || !$('modal').classList.contains('on')) return;
-    openModal('<h2>YÖNETİCİ MODU</h2><p>LİDERLİK YÜKLENEMEDİ.</p>' + lbCloseBtn);
+    openModal('<h2>YÖNETİCİ MODU</h2>' + tabs + '<p>LİSTE YÜKLENEMEDİ.</p>' + lbCloseBtn);
+    $('mp').dataset.mode = 'admin';
     $('cl').onclick = closeModal;
+    bindTabs();
     return;
   }
-  if ($('mp').dataset.mode !== 'admin' || !$('modal').classList.contains('on')) return;
+  if ($('mp').dataset.mode !== 'admin' || !$('modal').classList.contains('on') || adminTab !== tab) return;
   const rows = top.length
     ? top.map((s, i) =>
       '<div class="row admin"><span>' + (i + 1) + '.</span>' +
       '<span class="lbname">' + escHtml(s.name) + '</span>' +
-      '<span class="adist">' + (s.dist | 0) + ' m</span>' +
-      '<span class="abtns"><button class="abtn" data-i="' + i + '">AD</button><button class="abtn del" data-d="' + i + '">SİL</button></span></div>'
+      (tab === 'elo'
+        ? '<span class="adist">' + (s.elo | 0) + ' ELO</span>' +
+          '<span class="abtns"><button class="abtn" data-i="' + i + '">AD</button><button class="abtn" data-e="' + i + '">ELO</button><button class="abtn del" data-r="' + i + '">SIFIRLA</button></span></div>'
+        : '<span class="adist">' + (s.dist | 0) + ' m</span>' +
+          '<span class="abtns"><button class="abtn" data-i="' + i + '">AD</button><button class="abtn del" data-d="' + i + '">SİL</button></span></div>')
     ).join('')
     : '<p>Henüz kayıt yok.</p>';
   openModal(
-    '<h2>YÖNETİCİ MODU</h2>' +
+    '<h2>YÖNETİCİ MODU</h2>' + tabs +
     (top.length ? '<p class="lbnote">İLK ' + top.length + ' KAYIT</p>' : '') +
     rows +
     '<button class="b b2" id="admOut">ÇIKIŞ</button><button class="b b2" id="cl">KAPAT</button>'
   );
   $('mp').dataset.mode = 'admin';
+  bindTabs();
   for (const b of $('mp').querySelectorAll('[data-i]')) b.onclick = () => adminRename(top[+b.dataset.i]);
   for (const b of $('mp').querySelectorAll('[data-d]')) b.onclick = () => adminDelete(top[+b.dataset.d]);
+  for (const b of $('mp').querySelectorAll('[data-e]')) b.onclick = () => adminSetElo(top[+b.dataset.e]);
+  for (const b of $('mp').querySelectorAll('[data-r]')) b.onclick = () => adminResetElo(top[+b.dataset.r]);
   $('admOut').onclick = () => { adminPass = ''; closeModal(); };
   $('cl').onclick = closeModal;
+}
+
+function adminSetElo(s) {
+  openModal(
+    '<h2>ELO DEĞİŞTİR</h2>' +
+    '<p>' + escHtml(s.name) + ' · şu an ' + (s.elo | 0) + ' ELO</p>' +
+    '<input id="admElo" type="number" inputmode="numeric" min="0" max="99999" value="' + (s.elo | 0) + '">' +
+    '<p class="lbnote err" id="admErr"></p>' +
+    '<button class="b b1" id="admSave">KAYDET</button>' +
+    '<button class="b b2" id="admBack">GERİ</button>'
+  );
+  const inp = $('admElo');
+  setTimeout(() => { inp.focus(); inp.select(); }, 80);
+  const save = async () => {
+    const v = parseInt(inp.value, 10);
+    if (!(v >= 0 && v <= 99999)) { $('admErr').textContent = '0 İLE 99999 ARASI GİR'; return; }
+    $('admSave').disabled = true;
+    $('admSave').textContent = 'KAYDEDİLİYOR…';
+    try {
+      await sbAdmin('set_elo', s.player_id, String(v));
+      adminPanel();
+    } catch (e) {
+      $('admSave').disabled = false;
+      $('admSave').textContent = 'KAYDET';
+      $('admErr').textContent = adminErrText(e);
+    }
+  };
+  $('admSave').onclick = save;
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+  $('admBack').onclick = adminPanel;
+}
+
+function adminResetElo(s) {
+  openModal(
+    '<h2>ELO SIFIRLA</h2>' +
+    '<p><b>' + escHtml(s.name) + '</b> · ' + (s.elo | 0) + ' ELO<br>ELO 1000 olur, galibiyet/mağlubiyet sıfırlanır.</p>' +
+    '<p class="lbnote err" id="admErr"></p>' +
+    '<button class="b b1" id="admDel">SIFIRLA</button>' +
+    '<button class="b b2" id="admBack">VAZGEÇ</button>'
+  );
+  $('admBack').onclick = adminPanel;
+  $('admDel').onclick = async () => {
+    $('admDel').disabled = true;
+    $('admDel').textContent = 'SIFIRLANIYOR…';
+    try {
+      await sbAdmin('reset_elo', s.player_id);
+      adminPanel();
+    } catch (e) {
+      $('admDel').disabled = false;
+      $('admDel').textContent = 'SIFIRLA';
+      $('admErr').textContent = adminErrText(e);
+    }
+  };
 }
 
 function adminRename(s) {
   openModal(
     '<h2>ADI DEĞİŞTİR</h2>' +
-    '<p>' + escHtml(s.name) + ' · ' + (s.dist | 0) + ' m</p>' +
+    '<p>' + escHtml(s.name) + ' · ' + (s.elo !== undefined ? (s.elo | 0) + ' ELO' : (s.dist | 0) + ' m') + '</p>' +
     '<input id="admName" maxlength="15" value="' + escHtml(s.name) + '">' +
     '<p class="lbnote err" id="admErr"></p>' +
     '<button class="b b1" id="admSave">KAYDET</button>' +
