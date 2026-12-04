@@ -168,3 +168,23 @@ body.mode-board #hud.on ~ #touch{display:flex}
 .hat-splash{width:25cqw;top:-7.5cqw;left:6cqw;transform:rotate(-14deg);z-index:2}
 .logo{position:relative}
 .hat-logo{width:1.05em;left:-.5em;top:-.62em;transform:rotate(-14deg)}
+
+/* ---------- çevrimiçi / düello ---------- */
+.menu-bottom{gap:2cqh}
+#duelPill{left:3cqw;top:17.5cqh;font-size:2.3cqh;background:rgba(60,10,10,.8);border-color:rgba(255,120,120,.6);color:#ffd9d9}
+.lbtabs{display:flex;gap:2cqw;width:100%;justify-content:center}
+.lbtab{flex:1;max-width:36cqw;border:.25cqh solid #3d5aa8;background:rgba(20,32,70,.9);color:#9fb3e0;font-family:inherit;font-weight:900;font-size:2.2cqh;border-radius:99px;padding:1cqh 0;cursor:pointer}
+.lbtab.on{background:linear-gradient(#ffd84a,#f0a800);color:#141d3a;border-color:#141d3a}
+.orow{width:100%;display:flex;flex-direction:column;gap:1cqh;background:rgba(255,255,255,.06);padding:1.2cqh 3cqw;border-radius:1.6cqh}
+.oname{display:flex;align-items:center;gap:1.6cqw;font-size:2.5cqh;min-width:0}
+.oname span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.oname small{flex:none;font-size:1.8cqh;color:#ffd23f}
+.obtns{display:flex;gap:1.6cqw;flex-wrap:wrap;align-items:center}
+.obtns .abtn{flex:1;font-size:1.8cqh;padding:.8cqh 1.2cqw;white-space:nowrap}
+.abtn.gold{background:linear-gradient(#ffd84a,#f0a800);color:#141d3a;border-color:#141d3a}
+.abtn:disabled{opacity:.5;cursor:default}
+.dot{flex:none;width:1.6cqh;height:1.6cqh;border-radius:50%;background:#56607a;display:inline-block}
+.dot.on{background:#5dff8a;box-shadow:0 0 1cqh #5dff8a}
+.dclog{width:100%;height:20cqh;overflow-y:auto;background:rgba(0,0,0,.35);border-radius:1.6cqh;padding:1cqh 2.4cqw;display:flex;flex-direction:column;gap:.6cqh;text-align:left}
+.dcmsg{font-size:2cqh;color:#e6ecff;font-weight:800;overflow-wrap:anywhere}
+.dcmsg b{color:#9fb3e0}.dcmsg.mine b{color:#ffd23f}
