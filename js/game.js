@@ -5376,29 +5376,54 @@ function globalRowsHtml(top) {
 }
 const lbCloseBtn = '<button class="b b2" id="cl">KAPAT</button>';
 const lbFoot = '<button class="b b2" id="myName">İSMİMİ DEĞİŞTİR</button><button class="b b2" id="admOpen">YÖNETİCİ MODU</button><button class="b b2" id="cl">KAPAT</button>';
+let lbTab = 'dist';
+async function sbTopElo(limit = 10) {
+  const r = await fetch(SB_URL + '/rest/v1/players?select=player_id,name,elo,wins,losses&or=(wins.gt.0,losses.gt.0)&order=elo.desc,wins.desc&limit=' + limit, {
+    headers: sbHeaders(),
+    cache: 'no-store'
+  });
+  if (!r.ok) throw new Error('lb ' + r.status);
+  const data = await r.json();
+  return Array.isArray(data) ? data : [];
+}
+function eloRowsHtml(top) {
+  if (!top.length) return '<p>Henüz ELO yok.<br>Birine MEYDAN OKU ve ilk sen ol!</p>';
+  const me = playerId();
+  return top.map((s, i) => '<div class="row' + (s.player_id === me ? ' me' : '') + '"><span>' + (i + 1) + '.</span><span class="lbname">' + escHtml(s.name) + '</span><span>' + (s.elo | 0) + ' ELO</span></div>').join('');
+}
+function lbTabsHtml() {
+  return '<div class="lbtabs"><button class="lbtab' + (lbTab === 'dist' ? ' on' : '') + '" id="lbTabM">METRE</button><button class="lbtab' + (lbTab === 'elo' ? ' on' : '') + '" id="lbTabE">ELO</button></div>';
+}
 function openLb(html) {
   openModal(html + lbFoot);
   $('mp').dataset.mode = 'lb';
   $('cl').onclick = closeModal;
   $('myName').onclick = playerRename;
   $('admOpen').onclick = adminLogin;
+  if ($('lbTabM')) {
+    $('lbTabM').onclick = () => { lbTab = 'dist'; showLb(); };
+    $('lbTabE').onclick = () => { lbTab = 'elo'; showLb(); };
+  }
 }
-$('lbBtn').onclick = async () => {
-  SFX.effect('ui');
+async function showLb() {
+  const head = '<h2>LİDERLİK</h2>' + lbTabsHtml();
   if (!SB_ON) {
-    openLb('<h2>LİDERLİK</h2>' + localRowsHtml() + '<p class="lbnote">GLOBAL TABLO HENÜZ AÇILMADI</p>');
+    openLb(head + localRowsHtml() + '<p class="lbnote">GLOBAL TABLO HENÜZ AÇILMADI</p>');
     return;
   }
-  openLb('<h2>LİDERLİK</h2><p>YÜKLENİYOR…</p>');
+  openLb(head + '<p>YÜKLENİYOR…</p>');
+  const tab = lbTab;
+  const live = () => $('modal').classList.contains('on') && $('mp').dataset.mode === 'lb' && lbTab === tab;
   try {
-    const top = await sbTop(10);
-    if (!document.getElementById('modal').classList.contains('on') || $('mp').dataset.mode !== 'lb') return;
-    openLb('<h2>LİDERLİK</h2>' + globalRowsHtml(top));
+    const rows = tab === 'elo' ? eloRowsHtml(await sbTopElo(10)) : globalRowsHtml(await sbTop(10));
+    if (!live()) return;
+    openLb(head + rows);
   } catch (e) {
-    if (!$('modal').classList.contains('on') || $('mp').dataset.mode !== 'lb') return;
-    openLb('<h2>LİDERLİK</h2>' + localRowsHtml() + '<p class="lbnote">BAĞLANTI YOK — YEREL SKORLAR</p>');
+    if (!live()) return;
+    openLb(head + (tab === 'elo' ? '<p>ELO TABLOSU YÜKLENEMEDİ</p>' : localRowsHtml() + '<p class="lbnote">BAĞLANTI YOK — YEREL SKORLAR</p>'));
   }
-};
+}
+$('lbBtn').onclick = () => { SFX.effect('ui'); showLb(); };
 
 /* ---------- oyuncu kendi adını değiştirir ---------- */
 async function sbRenameMe(name) {
@@ -5799,5 +5824,516 @@ if (iosDevice && !standalone && location.hash === '#ios' && /[?&]v=xmas\b/.test(
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+
+/* =====================================================================
+   PLUS · oynanış hissi, juice ve tutundurma paketi
+   ===================================================================== */
+let bufJ = 0, lcT = -9, msNext = 500, nmN = 0, lastPauseMs = 0;
+const clamp01 = v => clamp(v, 0, 1);
+
+/* 1) Zıplama tamponu: havadayken basılan zıplama, inince hemen çalışır */
+const _jumpReal = jumpReal;
+jumpReal = function () {
+  if (st === 'play' && jumpT >= 0 && pw !== 'fly') { bufJ = t; return; }
+  _jumpReal();
+};
+const _move = move;
+move = function (dx) { const l0 = lane; _move(dx); if (lane !== l0) lcT = t; };
+const _resetRun = resetRun;
+resetRun = function () { _resetRun(); bufJ = 0; lcT = -9; msNext = 500; nmN = 0; };
+
+/* 2) Oyun içi: iniş tozu, yakın geçiş bonusu, 500 m kilometre taşları */
+const _updatePlay = updatePlay;
+updatePlay = function (dt) {
+  const j0 = jumpT;
+  _updatePlay(dt);
+  if (st !== 'play' || boss) return;
+  if (j0 >= 0 && jumpT < 0) {
+    const p = proj(0);
+    spawnBurst(laneX(px, p), p.y - 10 * p.sc, 7, ['#ffffff', '#cfd8ee', '#8fa0c8'], 240, 500);
+    if (bufJ && t - bufJ < 0.17) { bufJ = 0; _jumpReal(); }
+  }
+  if (!mode && !pw && !(bumpT > 0)) {
+    for (const o of objs) {
+      const T = TYPES[o.ty];
+      if (o._nm || o.dead || !T || T.coin || T.pw || T.hang || o.air > 0 || o.d > 0.3 || o.d < -0.3) continue;
+      const gap = Math.abs(o.lane - px);
+      if (gap < 0.9 || gap > 1.7 || t - lcT > 0.45) continue;
+      o._nm = 1; nmN++; coins += 1;
+      flashComboMessage(nmN > 1 ? 'YAKIN GEÇİŞ x' + nmN + ' +1' : 'YAKIN GEÇİŞ +1');
+      const p = proj(0);
+      spawnBurst(laneX(px, p), p.y - 90 * p.sc, 6, ['#7fe3ff', '#ffffff'], 380, 300);
+      buzz(15); notifyCoin();
+    }
+  }
+  if (dist >= msNext) {
+    const m = msNext; msNext += 500;
+    coins += 5; flash = Math.max(flash, 0.22);
+    flashMessage(m + ' m! +5');
+    SFX.effect('win'); buzz([20, 40, 20]);
+  }
+};
+
+/* 3) Hız çizgileri + kombo göstergesi */
+const _render = render;
+render = function (dt) {
+  _render(dt);
+  if (st !== 'play' || boss) return;
+  const k = clamp01((speed - 17) / 14 + (pw === 'turbo' ? 0.45 : 0) + (emirBoostT > 0 ? 0.6 : 0) + (speedT > 0 ? 0.3 : 0));
+  if (k > 0.05 && !LOWFX) {
+    g.save();
+    g.strokeStyle = 'rgba(255,255,255,' + (0.1 + 0.16 * k) + ')';
+    g.lineWidth = 3; g.lineCap = 'round';
+    g.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const a = i * 0.3927 + 0.2, f = ((t * (1.5 + k) + i * 0.37) % 1);
+      const r0 = 330 + f * 760, r1 = r0 + 70 + 190 * k * f;
+      const c = Math.cos(a), s = Math.sin(a);
+      g.moveTo(VP + c * r0, HOR + s * r0 * 1.5); g.lineTo(VP + c * r1, HOR + s * r1 * 1.5);
+    }
+    g.stroke();
+    g.restore();
+  }
+  if (comboN >= 3) {
+    const left = clamp01((COMBO_WINDOW - (t - lastCoinT)) / 0.45);
+    if (left > 0) {
+      g.save();
+      g.globalAlpha = left; g.textAlign = 'center'; g.lineJoin = 'round';
+      g.font = '900 ' + (64 + Math.min(40, comboN * 2)) + 'px Arial Black, Arial';
+      g.lineWidth = 12; g.strokeStyle = '#1b2a6b'; g.fillStyle = comboN >= 16 ? '#ff7bd5' : '#ffd23f';
+      g.strokeText('x' + comboN, W / 2, 330); g.fillText('x' + comboN, W / 2, 330);
+      g.restore();
+    }
+  }
+};
+
+/* 4) Duraklatma: sekme gizlenince otomatik, P/Esc ile aç-kapat */
+const _togglePause = togglePause;
+togglePause = function () { lastPauseMs = performance.now(); _togglePause(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && st === 'play') togglePause(); });
+addEventListener('blur', () => { if (st === 'play') togglePause(); });
+addEventListener('keydown', e => {
+  if (typingInField(e)) return;
+  const pk = e.key === 'p' || e.key === 'P', ek = e.key === 'Escape';
+  if (st === 'play' && pk) togglePause();
+  else if (st === 'pause' && (pk || ek) && performance.now() - lastPauseMs > 200) { const b = $('res'); if (b) b.click(); }
+});
+
+/* 5) Günlük giriş serisi ödülü */
+setTimeout(function dailyStreak() {
+  if (st !== 'menu' || $('modal').classList.contains('on') || (SB_ON && !cleanName(store.get('name', '')))) return setTimeout(dailyStreak, 4000);
+  const k = dayKey(), s = store.get('streak', { day: '', n: 0, mid: 0 });
+  if (s.day === k) return;
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  const n = (s.mid && Math.round((d.getTime() - s.mid) / 864e5) === 1) ? s.n + 1 : 1;
+  const rew = 10 + (n - 1) * 10;
+  store.set('streak', { day: k, n, mid: d.getTime() });
+  addWallet(rew);
+  openModal('<h2>GÜNLÜK ÖDÜL</h2><p>' + n + '. GÜN SERİSİ!</p><p>+<b style="color:#ffd23f">' + rew + '</b> 6/B CÜZDANINA EKLENDİ</p><p style="opacity:.7">HER GÜN GEL, ÖDÜL ARTSIN (SINIR YOK!)</p><button class="b b1" id="dsOk">HARİKA!</button>');
+  $('dsOk').onclick = closeModal;
+}, 3200);
+
+
+/* =====================================================================
+   ONLINE · isim, çevrimiçi oyuncular, arkadaşlık, meydan okuma (ELO)
+   ===================================================================== */
+const SBX = { off: 0, me: null };
+const myName = () => cleanName(store.get('name', ''));
+const srvNow = () => Date.now() + SBX.off;
+const sleepMs = ms => new Promise(r => setTimeout(r, ms));
+
+async function rpc(fn, args) {
+  const r = await fetch(SB_URL + '/rest/v1/rpc/' + fn, {
+    method: 'POST',
+    headers: sbHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(args || {}),
+    cache: 'no-store'
+  });
+  const txt = await r.text();
+  let j = null;
+  try { j = JSON.parse(txt); } catch (e) {}
+  if (!r.ok) {
+    const err = new Error((j && j.message) || txt || ('HTTP ' + r.status));
+    err.status = r.status;
+    throw err;
+  }
+  return j;
+}
+const au = () => ({ p_id: playerId(), p_token: playerToken() });
+function onlErr(e) {
+  const m = String((e && e.message) || '');
+  if (m.indexOf('OFFLINE') !== -1) return 'OYUNCU ÇEVRİM DIŞI';
+  if (m.indexOf('BUSY') !== -1) return 'OYUNCU ZATEN MAÇTA';
+  if (m.indexOf('EXPIRED') !== -1) return 'MEYDAN OKUMANIN SÜRESİ DOLDU';
+  if (m.indexOf('INVALID_TOKEN') !== -1) return 'HESAP DOĞRULANAMADI';
+  if (e && e.status === 404) return 'SUNUCU GÜNCELLENMEDİ (SQL ÇALIŞTIR)';
+  return 'BAĞLANTI HATASI — TEKRAR DENE';
+}
+const modalMode = () => ($('modal').classList.contains('on') ? $('mp').dataset.mode : '');
+
+/* ---------- isim iste ---------- */
+function askName() {
+  openModal(
+    '<h2>ADIN NE?</h2>' +
+    '<p>Liderlikte ve çevrimiçi oyuncularda<br>bu adla görüneceksin.</p>' +
+    '<input id="nmIn" maxlength="15" autocomplete="nickname" placeholder="ADIN">' +
+    '<p class="lbnote err" id="nmErr"></p>' +
+    '<button class="b b1" id="nmOk">KAYDET</button>'
+  );
+  $('mp').dataset.mode = 'askname';
+  const inp = $('nmIn');
+  setTimeout(() => inp.focus(), 80);
+  const save = () => {
+    const nm = cleanName(inp.value);
+    if (nm.length < 2) { $('nmErr').textContent = 'EN AZ 2 KARAKTER'; inp.focus(); return; }
+    store.set('name', nm);
+    closeModal();
+    onlBeat();
+  };
+  $('nmOk').onclick = save;
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+}
+setTimeout(function nameGate() {
+  if (!SB_ON || myName()) return;
+  if (st !== 'menu' || !$('menu').classList.contains('on') || $('modal').classList.contains('on')) return setTimeout(nameGate, 1200);
+  askName();
+}, 1500);
+
+/* ---------- heartbeat ---------- */
+let duel = null;          // { id, opp, oppName, goAt, phase, sent, since, ... }
+let chShown = 0;
+async function onlBeat() {
+  if (!SB_ON || document.hidden || !myName()) return;
+  try {
+    const j = await rpc('presence', Object.assign(au(), { p_name: myName() }));
+    SBX.off = j.now - Date.now();
+    SBX.me = j;
+    store.set('name', j.name || myName());
+    const b = $('onBtn');
+    if (b) b.textContent = j.freq > 0 ? 'ÇEVRİMİÇİ OYUNCULAR ●' : 'ÇEVRİMİÇİ OYUNCULAR';
+    onIncoming(j.incoming || []);
+  } catch (e) {}
+}
+setInterval(onlBeat, 5000);
+setTimeout(onlBeat, 2500);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) onlBeat(); });
+
+/* ---------- gelen meydan okuma ---------- */
+function onIncoming(list) {
+  if (duel || !list.length || (st !== 'menu' && st !== 'over')) return;
+  const mm = modalMode();
+  if ($('modal').classList.contains('on') && mm !== 'online' && mm !== 'lb') return;
+  const c = list[0];
+  if (chShown === c.id) return;
+  chShown = c.id;
+  SFX.effect('ui');
+  openModal(
+    '<h2>MEYDAN OKUMA!</h2>' +
+    '<p><b style="color:#fff">' + escHtml(c.from) + '</b> sana meydan okuyor.<br>EN ÇOK METREYİ YAPAN KAZANIR<br>KAZANAN +100 ELO · KAYBEDEN −100 ELO</p>' +
+    '<p class="lbnote err" id="chErr"></p>' +
+    '<button class="b b1" id="chYes" style="font-size:3.6cqh">KABUL ET</button>' +
+    '<button class="b b2" id="chNo">REDDET</button>'
+  );
+  $('mp').dataset.mode = 'incoming';
+  const alive = () => modalMode() === 'incoming' && chShown === c.id;
+  setTimeout(() => { if (alive()) closeModal(); }, 60000);
+  $('chNo').onclick = async () => {
+    closeModal();
+    try { await rpc('duel_respond', Object.assign(au(), { p_duel: c.id, p_accept: false })); } catch (e) {}
+  };
+  $('chYes').onclick = async () => {
+    $('chYes').disabled = true;
+    try {
+      await rpc('duel_respond', Object.assign(au(), { p_duel: c.id, p_accept: true }));
+      startChat(c.id, c.from_id, c.from);
+    } catch (e) {
+      $('chYes').disabled = false;
+      $('chErr').textContent = onlErr(e);
+    }
+  };
+}
+
+/* ---------- çevrimiçi oyuncular / arkadaşlar penceresi ---------- */
+let onTab = 'online';
+async function openOnline() {
+  if (!SB_ON) { openModal('<h2>ÇEVRİMİÇİ</h2><p>Sunucu ayarlı değil.</p><button class="b b2" id="cl">KAPAT</button>'); $('cl').onclick = closeModal; return; }
+  if (!myName()) { askName(); return; }
+  drawOnline(true);
+  if (!SBX.me) await onlBeat();
+  refreshOnline();
+}
+function onlHead() {
+  const elo = SBX.me ? SBX.me.elo : '…';
+  return '<h2>ÇEVRİMİÇİ OYUNCULAR</h2>' +
+    '<div class="lbtabs"><button class="lbtab' + (onTab === 'online' ? ' on' : '') + '" data-tab="online">ÇEVRİMİÇİ</button>' +
+    '<button class="lbtab' + (onTab === 'friends' ? ' on' : '') + '" data-tab="friends">ARKADAŞLAR' + (SBX.me && SBX.me.freq > 0 ? ' ●' : '') + '</button></div>' +
+    '<p class="lbnote">SENİN ELO: ' + elo + '</p>';
+}
+function drawOnline(loading, body, err) {
+  openModal(onlHead() + (loading ? '<p>YÜKLENİYOR…</p>' : (body || '')) + (err ? '<p class="lbnote err">' + err + '</p>' : '') + '<button class="b b2" id="cl">KAPAT</button>');
+  $('mp').dataset.mode = 'online';
+  $('cl').onclick = closeModal;
+  $('mp').onclick = onOnlineClick;
+}
+const dotH = on => '<i class="dot' + (on ? ' on' : '') + '"></i>';
+function orow(id, name, elo, online, btns) {
+  return '<div class="orow"><div class="oname">' + dotH(online) + '<span>' + escHtml(name) + '</span><small>' + elo + ' ELO</small></div><div class="obtns">' + btns + '</div></div>';
+}
+const oBtn = (act, id, label, cls, dis) => '<button class="abtn ' + (cls || '') + '" data-act="' + act + '" data-id="' + escHtml(id) + '"' + (dis ? ' disabled' : '') + '>' + label + '</button>';
+let onBusy = false;
+async function refreshOnline() {
+  if (modalMode() !== 'online' || onBusy) return;
+  const tab = onTab;
+  try {
+    let body;
+    if (tab === 'online') {
+      const list = await rpc('online_list', au());
+      body = list.length ? list.map(p => {
+        let fb;
+        if (p.rel === 'friend') fb = oBtn('x', p.id, 'ARKADAŞ ✓', '', true);
+        else if (p.rel === 'sent') fb = oBtn('x', p.id, 'İSTEK GİTTİ', '', true);
+        else if (p.rel === 'received') fb = oBtn('facc', p.id, 'İSTEĞİ KABUL ET', 'gold');
+        else fb = oBtn('fadd', p.id, 'ARKADAŞ EKLE');
+        return orow(p.id, p.name, p.elo, true, oBtn('ch', p.id, 'MEYDAN OKU', 'gold') + fb).replace('data-act="ch"', 'data-act="ch" data-n="' + escHtml(p.name) + '"');
+      }).join('') : '<p>Şu an başka çevrimiçi oyuncu yok.<br>Arkadaşlarını oyuna çağır!</p>';
+    } else {
+      const list = await rpc('friends_list', au());
+      body = list.length ? list.map(p => {
+        if (p.rel === 'received') return orow(p.id, p.name, p.elo, p.online, '<span class="lbnote">ARKADAŞLIK İSTEĞİ</span>' + oBtn('facc', p.id, 'KABUL', 'gold') + oBtn('fno', p.id, 'REDDET', 'del'));
+        if (p.rel === 'sent') return orow(p.id, p.name, p.elo, p.online, '<span class="lbnote">İSTEK BEKLİYOR</span>' + oBtn('fno', p.id, 'İPTAL', 'del'));
+        const c = p.online ? oBtn('ch', p.id, 'MEYDAN OKU', 'gold') : oBtn('x', p.id, 'ÇEVRİM DIŞI', '', true);
+        return orow(p.id, p.name, p.elo, p.online, c + oBtn('frm', p.id, 'SİL', 'del')).replace('data-act="ch"', 'data-act="ch" data-n="' + escHtml(p.name) + '"');
+      }).join('') : '<p>Henüz arkadaşın yok.<br>ÇEVRİMİÇİ sekmesinden ekle!</p>';
+    }
+    if (modalMode() !== 'online' || onTab !== tab || onBusy) return;
+    drawOnline(false, body);
+  } catch (e) {
+    if (modalMode() !== 'online') return;
+    drawOnline(false, '', onlErr(e));
+  }
+}
+setInterval(() => { if (modalMode() === 'online' && !document.hidden) refreshOnline(); }, 5000);
+
+async function onOnlineClick(e) {
+  const b = e.target.closest('button');
+  if (!b || modalMode() !== 'online') return;
+  if (b.dataset.tab) { onTab = b.dataset.tab; SFX.effect('ui'); drawOnline(true); refreshOnline(); return; }
+  const act = b.dataset.act, id = b.dataset.id;
+  if (!act || act === 'x') return;
+  SFX.effect('ui');
+  b.disabled = true;
+  onBusy = true;
+  try {
+    if (act === 'ch') { onBusy = false; await sendChallenge(id, b.dataset.n || '?'); return; }
+    if (act === 'fadd') await rpc('friend_add', Object.assign(au(), { p_target: id }));
+    else if (act === 'facc') await rpc('friend_respond', Object.assign(au(), { p_other: id, p_accept: true }));
+    else if (act === 'fno') await rpc('friend_respond', Object.assign(au(), { p_other: id, p_accept: false }));
+    else if (act === 'frm') await rpc('friend_remove', Object.assign(au(), { p_other: id }));
+    onBusy = false;
+    onlBeat();
+    refreshOnline();
+  } catch (er) {
+    onBusy = false;
+    b.disabled = false;
+    drawOnline(false, '<p>' + onlErr(er) + '</p>');
+  }
+}
+
+/* ---------- meydan okuma gönder ---------- */
+async function sendChallenge(targetId, targetName) {
+  let id;
+  try {
+    const j = await rpc('duel_create', Object.assign(au(), { p_target: targetId }));
+    id = j.id;
+  } catch (e) {
+    drawOnline(false, '', onlErr(e));
+    return;
+  }
+  openModal('<h2>MEYDAN OKUNDU</h2><p><b style="color:#fff">' + escHtml(targetName) + '</b> adlı oyuncunun<br>cevabı bekleniyor…</p><p class="lbnote" id="wtT">90</p><button class="b b2" id="wtCancel">İPTAL</button>');
+  $('mp').dataset.mode = 'waitch';
+  let stop = false;
+  $('wtCancel').onclick = async () => {
+    stop = true;
+    closeModal();
+    try { await rpc('duel_cancel', Object.assign(au(), { p_duel: id })); } catch (e) {}
+  };
+  const t0 = Date.now();
+  while (!stop && modalMode() === 'waitch') {
+    await sleepMs(1500);
+    if (stop || modalMode() !== 'waitch') return;
+    try {
+      const s = await rpc('duel_state', Object.assign(au(), { p_duel: id, p_since: 0 }));
+      SBX.off = s.now - Date.now();
+      if (s.status === 'active') { startChat(id, targetId, targetName); return; }
+      if (s.status === 'declined' || s.status === 'cancelled') {
+        openModal('<h2>' + (s.status === 'declined' ? 'REDDEDİLDİ' : 'İPTAL EDİLDİ') + '</h2><p>' + escHtml(targetName) + ' ' + (s.status === 'declined' ? 'meydan okumanı reddetti.' : 'cevap vermedi.') + '</p><button class="b b2" id="cl">TAMAM</button>');
+        $('cl').onclick = closeModal;
+        return;
+      }
+    } catch (e) {}
+    const left = Math.max(0, 90 - Math.round((Date.now() - t0) / 1000));
+    if ($('wtT')) $('wtT').textContent = left + ' sn';
+  }
+}
+
+/* ---------- 15 sn sohbet ---------- */
+function startChat(id, oppId, oppName) {
+  duel = { id, opp: oppId, oppName, goAt: 0, phase: 'chat', sent: false, since: 0, ended: false };
+  openModal(
+    '<h2>DÜELLO · ' + escHtml(oppName) + '</h2>' +
+    '<p>YARIŞ BAŞLAMAYA <b id="dcT" style="color:#ffd23f;font-size:3.4cqh">15</b> SANİYE<br>EN ÇOK METREYİ YAPAN KAZANIR</p>' +
+    '<div class="dclog" id="dcLog"></div>' +
+    '<input id="dcIn" maxlength="120" autocomplete="off" placeholder="MESAJ YAZ…">' +
+    '<button class="b b2" id="dcSend" style="height:5.2cqh;font-size:2.2cqh">GÖNDER</button>' +
+    '<button class="b b2" id="dcQuit" style="height:5.2cqh;font-size:2.2cqh;border-color:#ff6b6b">VAZGEÇ</button>'
+  );
+  $('mp').dataset.mode = 'duelchat';
+  const du = duel;
+  const log = $('dcLog'), inp = $('dcIn');
+  const send = async () => {
+    const t = inp.value.trim();
+    if (!t) return;
+    inp.value = '';
+    try { await rpc('duel_say', Object.assign(au(), { p_duel: du.id, p_text: t })); poll(); } catch (e) {}
+  };
+  $('dcSend').onclick = send;
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+  $('dcQuit').onclick = async () => {
+    du.ended = true; duel = null;
+    closeModal();
+    try { await rpc('duel_cancel', Object.assign(au(), { p_duel: du.id })); } catch (e) {}
+  };
+  let busy = false;
+  const poll = async () => {
+    if (busy || duel !== du || du.phase !== 'chat') return;
+    busy = true;
+    try {
+      const s = await rpc('duel_state', Object.assign(au(), { p_duel: du.id, p_since: du.since }));
+      SBX.off = s.now - Date.now();
+      if (s.go_at) du.goAt = s.go_at;
+      if (s.status === 'cancelled' || s.status === 'declined') {
+        if (duel === du) { duel = null; du.ended = true; openModal('<h2>DÜELLO İPTAL</h2><p>Rakip vazgeçti.</p><button class="b b2" id="cl">TAMAM</button>'); $('cl').onclick = closeModal; }
+        busy = false; return;
+      }
+      for (const m of s.msgs || []) {
+        du.since = Math.max(du.since, m.id);
+        if (!$('dcLog')) break;
+        const d = document.createElement('div');
+        d.className = 'dcmsg' + (m.mine ? ' mine' : '');
+        d.innerHTML = '<b>' + escHtml(m.mine ? 'SEN' : m.name) + ':</b> ' + escHtml(m.body);
+        $('dcLog').appendChild(d);
+        $('dcLog').scrollTop = 99999;
+      }
+    } catch (e) {}
+    busy = false;
+  };
+  const tick = setInterval(() => {
+    if (duel !== du || du.phase !== 'chat') { clearInterval(tick); return; }
+    if (du.goAt) {
+      const left = Math.ceil((du.goAt - srvNow()) / 1000);
+      if ($('dcT')) $('dcT').textContent = Math.max(0, left);
+      if (srvNow() >= du.goAt) { clearInterval(tick); startDuelRun(); return; }
+    }
+    if (Date.now() - (du.lastPoll || 0) > 900) { du.lastPoll = Date.now(); poll(); }
+  }, 150);
+  poll();
+}
+
+/* ---------- koşu ---------- */
+function setPill(txt) {
+  const p = $('duelPill');
+  if (!p) return;
+  p.style.display = txt ? 'flex' : 'none';
+  if (txt) p.textContent = txt;
+}
+function startDuelRun() {
+  const du = duel;
+  if (!du) return;
+  du.phase = 'run'; du.sent = false; du.testPrev = testMode; du.oppDist = 0; du.oppDone = false;
+  testMode = false;
+  closeModal();
+  startRun();
+  flashMessage('DÜELLO BAŞLADI!');
+  setPill('⚔ ' + du.oppName + ': 0 m');
+  du.prog = setInterval(async () => {
+    if (duel !== du || du.phase !== 'run' || du.sent) { clearInterval(du.prog); return; }
+    try {
+      const s = await rpc('duel_progress', Object.assign(au(), { p_duel: du.id, p_dist: Math.floor(dist), p_done: false }));
+      du.oppDist = s.opp_dist; du.oppDone = s.opp_done;
+      if (du.phase === 'run' && !du.sent) setPill('⚔ ' + du.oppName + ': ' + s.opp_dist + ' m' + (s.opp_done ? ' ✓' : ''));
+    } catch (e) {}
+  }, 2000);
+}
+
+function duelFinish(d) {
+  const du = duel;
+  if (!du || du.sent) return;
+  du.sent = true; du.phase = 'wait';
+  clearInterval(du.prog);
+  setPill('');
+  testMode = du.testPrev;
+  const submit = async () => {
+    for (let i = 0; i < 4; i++) {
+      try { return await rpc('duel_progress', Object.assign(au(), { p_duel: du.id, p_dist: d, p_done: true })); } catch (e) { await sleepMs(1200); }
+    }
+    return null;
+  };
+  submit().then(async first => {
+    while (st === 'scare' || st === 'hit' || st === 'infaz') await sleepMs(300);   // jumpscare bitsin
+    waitResult(du, d, first);
+  });
+}
+async function waitResult(du, d, s) {
+  const draw = s => {
+    openModal(
+      '<h2>DÜELLO BİTTİ</h2><p>SEN: <b style="color:#ffd23f">' + d + ' m</b><br>' + escHtml(du.oppName) + ': <b style="color:#fff">' + (s ? s.opp_dist : '?') + ' m</b></p>' +
+      '<p class="lbnote">RAKİP BİTİRMESİ BEKLENİYOR…<br>90 SN İÇİNDE BİTİRMEZSE KAZANIRSIN</p>' +
+      '<button class="b b2" id="drClose">KAPAT</button>'
+    );
+    $('mp').dataset.mode = 'duelwait';
+    $('drClose').onclick = () => { du.ended = true; closeModal(); };
+  };
+  draw(s);
+  while (!du.ended) {
+    await sleepMs(1500);
+    if (du.ended) return;
+    try {
+      s = await rpc('duel_progress', Object.assign(au(), { p_duel: du.id, p_dist: d, p_done: true }));
+    } catch (e) { continue; }
+    if (s.status === 'done') { showResult(du, d, s); return; }
+    if (s.status === 'cancelled') { if (duel === du) duel = null; openModal('<h2>DÜELLO İPTAL</h2><p>Düello tamamlanamadı, ELO değişmedi.</p><button class="b b2" id="cl">TAMAM</button>'); $('cl').onclick = closeModal; return; }
+    if (modalMode() === 'duelwait') draw(s);
+  }
+}
+function showResult(du, d, s) {
+  if (duel === du) duel = null;
+  onlBeat();
+  const w = s.result === 'win', l = s.result === 'lose';
+  const title = w ? 'KAZANDIN!' : l ? 'KAYBETTİN' : 'BERABERE';
+  const col = w ? '#7dff8a' : l ? '#ff8d7c' : '#ffd23f';
+  SFX.effect(w ? 'win' : 'lose');
+  openModal(
+    '<h2 style="color:' + col + '">' + title + '</h2>' +
+    '<p>SEN: <b style="color:#ffd23f">' + s.my_dist + ' m</b><br>' + escHtml(du.oppName) + ': <b style="color:#fff">' + s.opp_dist + ' m</b></p>' +
+    '<p style="font-size:3.4cqh;color:' + col + '">' + (s.delta > 0 ? '+' : '') + s.delta + ' ELO</p>' +
+    '<p class="lbnote">YENİ ELO: ' + s.elo + '</p>' +
+    '<button class="b b1" id="rvB" style="font-size:3.6cqh">REVANŞ</button>' +
+    '<button class="b b2" id="rsClose">TAMAM</button>'
+  );
+  $('mp').dataset.mode = 'duelres';
+  $('rsClose').onclick = closeModal;
+  $('rvB').onclick = () => sendChallenge(du.opp, du.oppName);
+}
+
+/* oyun içi kancalar */
+const _rlr = recordLocalRun;
+recordLocalRun = function (d, c) { _rlr(d, c); if (duel && duel.phase === 'run') duelFinish(d); };
+const _offerShow = offerShow;
+offerShow = function () { if (duel && duel.phase === 'run' && st === 'hit') { finishOver(); return; } _offerShow(); };
+const _goMenu = goMenu;
+goMenu = function () { if (duel && duel.phase === 'run' && !duel.sent) duelFinish(Math.floor(dist)); _goMenu(); };
+
+$('onBtn').onclick = () => { SFX.effect('ui'); openOnline(); };
 
 })();
