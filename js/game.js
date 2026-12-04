@@ -5590,11 +5590,11 @@ async function adminPanel() {
   if ($('mp').dataset.mode !== 'admin' || !$('modal').classList.contains('on') || adminTab !== tab) return;
   const rows = top.length
     ? top.map((s, i) =>
-      '<div class="row admin"><span>' + (i + 1) + '.</span>' +
+      '<div class="row admin' + (tab === 'elo' ? ' elo' : '') + '"><span>' + (i + 1) + '.</span>' +
       '<span class="lbname">' + escHtml(s.name) + '</span>' +
       (tab === 'elo'
         ? '<span class="adist">' + (s.elo | 0) + ' ELO</span>' +
-          '<span class="abtns"><button class="abtn" data-i="' + i + '">AD</button><button class="abtn" data-e="' + i + '">ELO</button><button class="abtn del" data-r="' + i + '">SIFIRLA</button></span></div>'
+          '<span class="abtns"><button class="abtn" data-i="' + i + '">AD</button><button class="abtn" data-e="' + i + '">ELO</button><button class="abtn" data-r="' + i + '">SIFIRLA</button><button class="abtn del" data-d="' + i + '">SİL</button></span></div>'
         : '<span class="adist">' + (s.dist | 0) + ' m</span>' +
           '<span class="abtns"><button class="abtn" data-i="' + i + '">AD</button><button class="abtn del" data-d="' + i + '">SİL</button></span></div>')
     ).join('')
@@ -5608,11 +5608,27 @@ async function adminPanel() {
   $('mp').dataset.mode = 'admin';
   bindTabs();
   for (const b of $('mp').querySelectorAll('[data-i]')) b.onclick = () => adminRename(top[+b.dataset.i]);
-  for (const b of $('mp').querySelectorAll('[data-d]')) b.onclick = () => adminDelete(top[+b.dataset.d]);
+  for (const b of $('mp').querySelectorAll('[data-d]')) b.onclick = () => adminQuickDelete(top[+b.dataset.d], b);
   for (const b of $('mp').querySelectorAll('[data-e]')) b.onclick = () => adminSetElo(top[+b.dataset.e]);
   for (const b of $('mp').querySelectorAll('[data-r]')) b.onclick = () => adminResetElo(top[+b.dataset.r]);
   $('admOut').onclick = () => { adminPass = ''; closeModal(); };
   $('cl').onclick = closeModal;
+}
+
+async function adminQuickDelete(s, btn) {
+  btn.disabled = true;
+  btn.textContent = '…';
+  try {
+    await sbAdmin('delete', s.player_id);
+    adminPanel();
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = 'SİL';
+    const n = document.createElement('p');
+    n.className = 'lbnote err';
+    n.textContent = adminErrText(e);
+    btn.closest('.row').after(n);
+  }
 }
 
 function adminSetElo(s) {
