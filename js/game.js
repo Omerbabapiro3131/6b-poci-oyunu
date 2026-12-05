@@ -5785,7 +5785,7 @@ $('testBoss').onclick = e => {
 
 $('setBtn').onclick = () => {
   const draw = () => {
-    openModal('<h2>AYARLAR</h2><button class="b b2" id="snd">SES: ' + (soundOn ? 'AÇIK' : 'KAPALI') + '</button><button class="b b2" id="modeSet">MOD: ' + MODE_LABEL[playMode] + '</button><button class="b b2" id="testSet">TEST MODU: ' + (testMode ? 'AÇIK' : 'KAPALI') + '</button><button class="b b2" id="admBtn">YÖNETİCİ MODU</button><button class="b b2" id="cl">KAPAT</button>');
+    openModal('<h2>AYARLAR</h2><button class="b b2" id="snd">SES: ' + (soundOn ? 'AÇIK' : 'KAPALI') + '</button><button class="b b2" id="modeSet">MOD: ' + MODE_LABEL[playMode] + '</button><button class="b b2" id="testSet">TEST MODU: ' + (testMode ? 'AÇIK' : 'KAPALI') + '</button><button class="b b2" id="ntSet">AKTİF BİLDİRİMİ: ' + NOTIF_TXT[notifMode()] + '</button><button class="b b2" id="admBtn">YÖNETİCİ MODU</button><button class="b b2" id="cl">KAPAT</button>');
     $('snd').onclick = () => {
       soundOn = !soundOn;
       store.set('sound', soundOn);
@@ -5797,6 +5797,12 @@ $('setBtn').onclick = () => {
     $('testSet').onclick = () => {
       testMode = !testMode;
       store.set('test', testMode);
+      SFX.effect('ui');
+      draw();
+    };
+    $('ntSet').onclick = () => {
+      store.set('onNotif', NOTIF_MODES[(NOTIF_MODES.indexOf(notifMode()) + 1) % NOTIF_MODES.length]);
+      notifPrev = null;
       SFX.effect('ui');
       draw();
     };
@@ -6162,9 +6168,15 @@ function onlHead() {
     '<p class="lbnote">SENİN ELO: ' + elo + '</p>';
 }
 function drawOnline(loading, body, err) {
-  openModal(onlHead() + (loading ? '<p>YÜKLENİYOR…</p>' : (body || '')) + (err ? '<p class="lbnote err">' + err + '</p>' : '') + '<button class="b b2" id="cl">KAPAT</button>');
+  openModal(onlHead() + (loading ? '<p>YÜKLENİYOR…</p>' : (body || '')) + (err ? '<p class="lbnote err">' + err + '</p>' : '') + '<button class="b b2" id="ntBtn" style="height:5cqh;font-size:2cqh">BİLDİRİM: ' + NOTIF_TXT[notifMode()] + '</button><button class="b b2" id="cl">KAPAT</button>');
   $('mp').dataset.mode = 'online';
   $('cl').onclick = closeModal;
+  $('ntBtn').onclick = () => {
+    const m = NOTIF_MODES[(NOTIF_MODES.indexOf(notifMode()) + 1) % NOTIF_MODES.length];
+    store.set('onNotif', m);
+    notifPrev = null;
+    $('ntBtn').textContent = 'BİLDİRİM: ' + NOTIF_TXT[m];
+  };
   $('mp').onclick = onOnlineClick;
 }
 const dotH = on => '<i class="dot' + (on ? ' on' : '') + '"></i>';
@@ -6424,6 +6436,47 @@ const _offerShow = offerShow;
 offerShow = function () { if (duel && duel.phase === 'run' && st === 'hit') { finishOver(); return; } _offerShow(); };
 const _goMenu = goMenu;
 goMenu = function () { if (duel && duel.phase === 'run' && !duel.sent) duelFinish(Math.floor(dist)); _goMenu(); };
+
+/* ---------- biri çevrimiçi olunca bildirim ---------- */
+const NOTIF_MODES = ['all', 'friends', 'off'];
+const NOTIF_TXT = { all: 'HERKES', friends: 'SADECE ARKADAŞLAR', off: 'KAPALI' };
+const notifMode = () => { const m = store.get('onNotif', 'all'); return NOTIF_MODES.indexOf(m) === -1 ? 'all' : m; };
+let notifPrev = null;
+const notifLast = {};
+let toastT = 0;
+function showOnToast(text) {
+  let t = $('onToast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'onToast';
+    $('modal').parentElement.appendChild(t);
+    t.onclick = () => { t.classList.remove('on'); if (st === 'menu' || st === 'over') openOnline(); };
+  }
+  t.textContent = text;
+  t.style.pointerEvents = (st === 'menu' || st === 'over') ? '' : 'none';   // oynarken dokunuşları engellemesin
+  t.classList.add('on');
+  SFX.effect('ui');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove('on'), 4500);
+}
+async function notifPoll() {
+  if (!SB_ON || document.hidden || duel || !myName() || !SBX.me) return;
+  if (notifMode() === 'off') { notifPrev = null; return; }
+  let list;
+  try { list = await rpc('online_list', au()); } catch (e) { return; }
+  const ids = new Set(list.map(p => p.id));
+  if (notifPrev) {
+    const now = Date.now();
+    const fresh = list.filter(p => !notifPrev.has(p.id) && now - (notifLast[p.id] || 0) > 180000 && (notifMode() === 'all' || p.rel === 'friend'));
+    if (fresh.length) {
+      fresh.forEach(p => { notifLast[p.id] = now; });
+      const f = fresh[0];
+      showOnToast('🟢 ' + f.name + (fresh.length > 1 ? ' +' + (fresh.length - 1) : '') + ' AKTİİİİİF!');
+    }
+  }
+  notifPrev = ids;
+}
+setInterval(notifPoll, 8000);
 
 $('onBtn').onclick = () => { SFX.effect('ui'); openOnline(); };
 
