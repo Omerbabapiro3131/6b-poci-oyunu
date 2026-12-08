@@ -5560,7 +5560,7 @@ function adminLogin() {
 
 let adminTab = 'dist';
 async function sbPlayers(limit = 100) {
-  const r = await fetch(SB_URL + '/rest/v1/players?select=player_id,name,elo,wins,losses&order=elo.desc,wins.desc&limit=' + limit, { headers: sbHeaders(), cache: 'no-store' });
+  const r = await fetch(SB_URL + '/rest/v1/players?select=player_id,name,elo,wins,losses,last_seen&order=elo.desc,wins.desc&limit=' + limit, { headers: sbHeaders(), cache: 'no-store' });
   if (!r.ok) throw new Error('pl ' + r.status);
   const data = await r.json();
   return Array.isArray(data) ? data : [];
@@ -5590,17 +5590,18 @@ async function adminPanel() {
   if ($('mp').dataset.mode !== 'admin' || !$('modal').classList.contains('on') || adminTab !== tab) return;
   const rows = top.length
     ? top.map((s, i) =>
-      '<div class="row admin' + (tab === 'elo' ? ' elo' : '') + '"><span>' + (i + 1) + '.</span>' +
-      '<span class="lbname">' + escHtml(s.name) + '</span>' +
+      '<div class="row admin elo"><span>' + (i + 1) + '.</span>' +
+      '<span class="lbname">' + (tab === 'elo' && s.last_seen && new Date(s.last_seen).getTime() > srvNow() - 40000 ? '🟢 ' : '') + escHtml(s.name) + '</span>' +
       (tab === 'elo'
         ? '<span class="adist">' + (s.elo | 0) + ' ELO</span>' +
-          '<span class="abtns"><button class="abtn" data-i="' + i + '">AD</button><button class="abtn" data-e="' + i + '">ELO</button><button class="abtn" data-r="' + i + '">SIFIRLA</button><button class="abtn del" data-d="' + i + '">SİL</button></span></div>'
+          '<span class="abtns"><button class="abtn" data-i="' + i + '">AD</button><button class="abtn" data-e="' + i + '">ELO</button><button class="abtn" data-r="' + i + '">SIFIRLA</button><button class="abtn del" data-d="' + i + '">SİL</button><button class="abtn" data-m="' + i + '">MESAJ</button><button class="abtn del" data-k="' + i + '">MAÇTAN AT</button></span></div>'
         : '<span class="adist">' + (s.dist | 0) + ' m</span>' +
-          '<span class="abtns"><button class="abtn" data-i="' + i + '">AD</button><button class="abtn del" data-d="' + i + '">SİL</button></span></div>')
+          '<span class="abtns"><button class="abtn" data-i="' + i + '">AD</button><button class="abtn del" data-d="' + i + '">SİL</button><button class="abtn" data-m="' + i + '">MESAJ</button><button class="abtn del" data-k="' + i + '">MAÇTAN AT</button></span></div>')
     ).join('')
     : '<p>Henüz kayıt yok.</p>';
   openModal(
     '<h2>YÖNETİCİ MODU</h2>' + tabs +
+    '<button class="b b2" id="admAll" style="height:5cqh;font-size:2cqh">HERKESE MESAJ</button>' +
     (top.length ? '<p class="lbnote">İLK ' + top.length + ' KAYIT</p>' : '') +
     rows +
     '<button class="b b2" id="admOut">ÇIKIŞ</button><button class="b b2" id="cl">KAPAT</button>'
@@ -5611,8 +5612,57 @@ async function adminPanel() {
   for (const b of $('mp').querySelectorAll('[data-d]')) b.onclick = () => adminQuickDelete(top[+b.dataset.d], b);
   for (const b of $('mp').querySelectorAll('[data-e]')) b.onclick = () => adminSetElo(top[+b.dataset.e]);
   for (const b of $('mp').querySelectorAll('[data-r]')) b.onclick = () => adminResetElo(top[+b.dataset.r]);
+  for (const b of $('mp').querySelectorAll('[data-m]')) b.onclick = () => adminMsg(top[+b.dataset.m]);
+  for (const b of $('mp').querySelectorAll('[data-k]')) b.onclick = () => adminKick(top[+b.dataset.k], b);
+  $('admAll').onclick = () => adminMsg(null);
   $('admOut').onclick = () => { adminPass = ''; closeModal(); };
   $('cl').onclick = closeModal;
+}
+
+async function adminKick(s, btn) {
+  btn.disabled = true;
+  btn.textContent = '…';
+  try {
+    await sbAdmin('kick', s.player_id);
+    btn.textContent = 'ATILDI ✓';
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = 'MAÇTAN AT';
+    const n = document.createElement('p');
+    n.className = 'lbnote err';
+    n.textContent = adminErrText(e);
+    btn.closest('.row').after(n);
+  }
+}
+
+function adminMsg(s) {
+  openModal(
+    '<h2>MESAJ GÖNDER</h2>' +
+    '<p>' + (s ? escHtml(s.name) + ' adlı oyuncuya' : 'ÇEVRİMİÇİ HERKESE') + '</p>' +
+    '<input id="admTxt" maxlength="120" autocomplete="off" placeholder="MESAJ…">' +
+    '<p class="lbnote err" id="admErr"></p>' +
+    '<button class="b b1" id="admSend">GÖNDER</button>' +
+    '<button class="b b2" id="admBack">GERİ</button>'
+  );
+  const inp = $('admTxt');
+  setTimeout(() => inp.focus(), 80);
+  const send = async () => {
+    const t = inp.value.trim();
+    if (!t) { $('admErr').textContent = 'MESAJ YAZ'; return; }
+    $('admSend').disabled = true;
+    $('admSend').textContent = 'GÖNDERİLİYOR…';
+    try {
+      await sbAdmin('say', s ? s.player_id : '*', t);
+      adminPanel();
+    } catch (e) {
+      $('admSend').disabled = false;
+      $('admSend').textContent = 'GÖNDER';
+      $('admErr').textContent = adminErrText(e);
+    }
+  };
+  $('admSend').onclick = send;
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+  $('admBack').onclick = adminPanel;
 }
 
 async function adminQuickDelete(s, btn) {
@@ -6110,11 +6160,23 @@ async function onlBeat() {
     const b = $('onBtn');
     if (b) b.textContent = j.freq > 0 ? 'ÇEVRİMİÇİ OYUNCULAR ●' : 'ÇEVRİMİÇİ OYUNCULAR';
     onIncoming(j.incoming || []);
+    if (j.admin_msgs && j.admin_msgs.length) showAdminMsgs(j.admin_msgs);
   } catch (e) {}
 }
 setInterval(onlBeat, 5000);
 setTimeout(onlBeat, 2500);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) onlBeat(); });
+
+/* ---------- yönetici mesajı ---------- */
+function showAdminMsgs(list) {
+  const txt = list.join('  ·  ');
+  if ((st === 'menu' || st === 'over') && !$('modal').classList.contains('on')) {
+    SFX.effect('ui');
+    openModal('<h2>📢 YÖNETİCİ</h2><p style="color:#fff;font-size:2.8cqh">' + escHtml(txt) + '</p><button class="b b1" id="amOk">TAMAM</button>');
+    $('mp').dataset.mode = 'adminmsg';
+    $('amOk').onclick = closeModal;
+  } else showOnToast('📢 YÖNETİCİ: ' + txt, 8000);
+}
 
 /* ---------- gelen meydan okuma ---------- */
 function onIncoming(list) {
@@ -6363,6 +6425,17 @@ function startDuelRun() {
     if (duel !== du || du.phase !== 'run' || du.sent) { clearInterval(du.prog); return; }
     try {
       const s = await rpc('duel_progress', Object.assign(au(), { p_duel: du.id, p_dist: Math.floor(dist), p_done: false }));
+      if (s.status === 'cancelled' && du.phase === 'run' && !du.sent) {
+        du.sent = true; du.phase = 'ended';
+        clearInterval(du.prog);
+        setPill('');
+        testMode = du.testPrev;
+        if (duel === du) duel = null;
+        goMenu();
+        openModal('<h2>DÜELLO İPTAL</h2><p>Düello iptal edildi.<br>ELO değişmedi.</p><button class="b b2" id="cl">TAMAM</button>');
+        $('cl').onclick = closeModal;
+        return;
+      }
       du.oppDist = s.opp_dist; du.oppDone = s.opp_done;
       if (du.phase === 'run' && !du.sent) setPill('⚔ ' + du.oppName + ': ' + s.opp_dist + ' m' + (s.opp_done ? ' ✓' : ''));
     } catch (e) {}
@@ -6444,7 +6517,7 @@ const notifMode = () => { const m = store.get('onNotif', 'all'); return NOTIF_MO
 let notifPrev = null;
 const notifLast = {};
 let toastT = 0;
-function showOnToast(text) {
+function showOnToast(text, ms) {
   let t = $('onToast');
   if (!t) {
     t = document.createElement('div');
@@ -6457,7 +6530,7 @@ function showOnToast(text) {
   t.classList.add('on');
   SFX.effect('ui');
   clearTimeout(toastT);
-  toastT = setTimeout(() => t.classList.remove('on'), 4500);
+  toastT = setTimeout(() => t.classList.remove('on'), ms || 4500);
 }
 async function notifPoll() {
   if (!SB_ON || document.hidden || duel || !myName() || !SBX.me) return;
