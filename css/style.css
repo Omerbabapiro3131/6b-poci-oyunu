@@ -198,3 +198,5 @@ body.mode-board #hud.on ~ #touch{display:flex}
 #onToast{position:absolute;left:50%;top:2.5cqh;transform:translate(-50%,-14cqh);z-index:60;max-width:88cqw;padding:1.4cqh 4cqw;border-radius:99px;background:rgba(10,40,20,.95);border:.3cqh solid #5dff8a;color:#d8ffe2;font-weight:900;font-size:2.3cqh;text-align:center;opacity:0;transition:transform .35s,opacity .35s;pointer-events:none}
 #onToast.on{transform:translate(-50%,0);opacity:1;pointer-events:auto;cursor:pointer}
 #onToast{font-size:2.6cqh;letter-spacing:.1cqh}
+.row.admin.elo .abtns{flex-wrap:wrap}
+.row.admin.elo .abtn{flex:1 1 22%}
