@@ -6398,10 +6398,8 @@ function startChat(id, oppId, oppName) {
   linkDu = du;
   const myLink = link;
 
-  // görüntülü konuşma yalnızca arkadaşlar arasında
-  rpc('friends_list', au()).then(list => {
-    myLink.setAllowed(list.some(p => p.id === oppId && p.rel !== 'sent' && p.rel !== 'received'));
-  }).catch(() => myLink.setAllowed(false));
+  // görüntülü konuşma herkes için açık (arkadaş olma şartı yok)
+  myLink.setAllowed(true);
 
   // oda adı: iki oyuncunun düello sohbetinden paylaştığı gizli anahtarlar
   const myKey = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
