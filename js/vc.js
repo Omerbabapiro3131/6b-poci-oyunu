@@ -10,7 +10,7 @@ const rnd = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.t
 
 window.DuelLink = function (opt) {          // { offerer, oppName, onReady(ts) }
   const sid = rnd();
-  let ws = null, topic = '', joined = false, ref = 0, dead = false, allowed = null;
+  let ws = null, topic = '', joined = false, ref = 0, dead = false, allowed = true, errMsg = '';
   let local = null, pc = null, camBusy = false, readyAt = 0, readyUntil = 0, queue = Promise.resolve();
 
   const box = document.createElement('div');
@@ -27,12 +27,13 @@ window.DuelLink = function (opt) {          // { offerer, oppName, onReady(ts) }
 
   function status() {
     let t = '';
-    if (allowed === false) t = 'GÖRÜNTÜLÜ KONUŞMA SADECE ARKADAŞLARLA';
+    if (errMsg && !local) t = errMsg;
     else if (!local) t = 'KAMERAN KAPALI';
     else if (!pc) t = 'RAKİBİN KAMERASI BEKLENİYOR…';
+    else if (pc.connectionState === 'disconnected') t = 'BAĞLANTI KOPTU, YENİDEN DENENİYOR…';
     else if (pc.connectionState !== 'connected') t = 'BAĞLANIYOR…';
     note.textContent = t;
-    camBtn.hidden = allowed !== true;
+    camBtn.hidden = !allowed;
     camBtn.textContent = local ? '✕ KAMERAYI KAPAT' : '📷 KAMERAYI AÇ';
     micBtn.hidden = !local;
   }
@@ -66,15 +67,32 @@ window.DuelLink = function (opt) {          // { offerer, oppName, onReady(ts) }
   }
   function newPeer(cid, peerSid) {
     dropPeer();
-    const p = new RTCPeerConnection({ iceServers: ICE });
+    const p = new RTCPeerConnection({ iceServers: ICE, iceCandidatePoolSize: 2 });
     p.cid = cid; p.peerSid = peerSid; p.born = Date.now(); p.q = [];
     local.getTracks().forEach(t => p.addTrack(t, local));
     p.onicecandidate = e => { if (e.candidate) send({ t: 'ice', cid, c: e.candidate.toJSON() }); };
-    p.ontrack = e => { vr.srcObject = e.streams[0]; vr.play().catch(() => {}); };
-    p.onconnectionstatechange = () => { if (p.connectionState === 'failed') dropPeer(); else status(); };
+    p.ontrack = e => {
+      if (vr.srcObject !== e.streams[0]) vr.srcObject = e.streams[0];
+      vr.muted = false; vr.volume = 1;
+      playRemote();
+    };
+    p.onconnectionstatechange = () => {
+      if (p.connectionState === 'failed' || p.connectionState === 'closed') { dropPeer(); return; }
+      if (p.connectionState === 'connected') playRemote();
+      if (p.connectionState === 'disconnected') setTimeout(() => { if (pc === p && p.connectionState !== 'connected') dropPeer(); }, 6000);
+      status();
+    };
     pc = p;
     status();
     return p;
+  }
+  // tarayıcı sesli oynatmayı engellerse bir sonraki dokunuşta tekrar dene
+  function playRemote() {
+    const pr = vr.play();
+    if (pr && pr.catch) pr.catch(() => {
+      const again = () => { vr.play().catch(() => {}); };
+      document.addEventListener('pointerdown', again, { once: true });
+    });
   }
   async function flush(p) {
     for (const c of p.q.splice(0)) { try { await p.addIceCandidate(c); } catch (e) {} }
@@ -117,17 +135,31 @@ window.DuelLink = function (opt) {          // { offerer, oppName, onReady(ts) }
     if (local) { camOff(); return; }
     if (camBusy) return;
     camBusy = true;
+    errMsg = '';
     try {
-      const s = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
-        audio: { echoCancellation: true, noiseSuppression: true }
-      });
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw { name: 'NoApi' };
+      const vid = { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } };
+      const aud = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+      let s = null, lastErr = null;
+      // önce kamera+mikrofon, olmazsa sadece mikrofon, sonra sadece kamera
+      for (const c of [{ video: vid, audio: aud }, { audio: aud }, { video: vid }]) {
+        try { s = await navigator.mediaDevices.getUserMedia(c); break; } catch (e) { lastErr = e; if (e && e.name === 'NotAllowedError') break; }
+      }
+      if (!s) throw lastErr || { name: 'NotFoundError' };
       if (dead) { s.getTracks().forEach(t => t.stop()); return; }
       local = s; vl.srcObject = s; vl.play().catch(() => {});
-      micBtn.textContent = '🎤 AÇIK';
+      const a = s.getAudioTracks()[0];
+      micBtn.textContent = a ? '🎤 AÇIK' : '🎤 YOK';
+      micBtn.disabled = !a;
       status();
     } catch (e) {
-      note.textContent = 'KAMERA/MİKROFON İZNİ VERİLMEDİ';
+      const n = e && e.name;
+      errMsg = n === 'NotAllowedError' || n === 'SecurityError' ? 'İZİN VERİLMEDİ · TARAYICI AYARLARINDAN KAMERA/MİKROFONU AÇ'
+             : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'KAMERA/MİKROFON BULUNAMADI'
+             : n === 'NotReadableError' || n === 'AbortError' ? 'KAMERA/MİKROFON BAŞKA UYGULAMADA AÇIK'
+             : n === 'NoApi' ? 'BU TARAYICI KAMERAYI DESTEKLEMİYOR (HTTPS GEREKİR)'
+             : 'KAMERA/MİKROFON AÇILAMADI';
+      status();
     } finally { camBusy = false; }
   };
   micBtn.onclick = () => {
