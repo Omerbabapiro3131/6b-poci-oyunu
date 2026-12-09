@@ -1,4 +1,4 @@
-const CACHE = 'sixb-run-v56';
+const CACHE = 'sixb-run-v57';
 
 const CORE = [
   './index.html',
@@ -9,6 +9,7 @@ const CORE = [
   './js/config.js',
   './js/audio.js',
   './js/game.js',
+  './js/vc.js',
   './assets/audio/infaz-jumpscare.mp3',
   './assets/img/duran.png',
   './assets/img/kosan.png',
