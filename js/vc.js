@@ -22,7 +22,7 @@ window.DuelLink = function (opt) {          // { offerer, oppName, onReady(ts) }
   box.id = 'vc'; box.className = 'lobby';
   box.innerHTML =
     '<div class="vtile"><video class="vr" autoplay playsinline></video><span class="vwait"></span><small class="vname"></small></div>' +
-    '<div class="vtile me"><video class="vl" autoplay playsinline muted></video><small>SEN</small></div>' +
+    '<div class="vtile me"><video class="vl" autoplay playsinline muted></video><small>SEN · VC3</small></div>' +
     '<div class="vbtns"><button type="button" class="vcam">📷 KAPALI</button>' +
     '<button type="button" class="vmic">🎤 KAPALI</button></div>';
   document.getElementById('wrap').appendChild(box);
