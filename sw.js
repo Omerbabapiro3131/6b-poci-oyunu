@@ -1,4 +1,4 @@
-const CACHE = 'sixb-run-v59';
+const CACHE = 'sixb-run-v60';
 
 const CORE = [
   './index.html',
@@ -77,13 +77,19 @@ self.addEventListener('fetch', e => {
   }
 
   e.respondWith((async () => {
-    const hit = await caches.match(req);
-    if (hit) {
-      if (/\.(?:js|css)$/.test(url.pathname)) {
-        fetch(req).then(r => put(req, r.clone())).catch(() => {});
+    // js/css: önce ağdan al (güncel kod hemen gelsin), ağ yoksa önbellek
+    if (/\.(?:js|css)$/.test(url.pathname)) {
+      try {
+        const r = await fetch(req, { cache: 'no-cache' });
+        put(req, r.clone());
+        return r;
+      } catch (err) {
+        const old = await caches.match(req);
+        return old || Response.error();
       }
-      return hit;
     }
+    const hit = await caches.match(req);
+    if (hit) return hit;
     try {
       const r = await fetch(req);
       put(req, r.clone());
