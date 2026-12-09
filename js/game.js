@@ -6342,12 +6342,31 @@ async function sendChallenge(targetId, targetName) {
   }
 }
 
-/* ---------- 15 sn sohbet ---------- */
+/* ---------- hazır odası: sohbet + görüntülü konuşma ---------- */
+// Gizli mesajlar (sohbette görünmez): §K:<anahtar>  ve  §H:<sunucu zamanı>
+let link = null, linkDu = null;
+function dropLink() {
+  if (link) link.destroy();
+  link = null; linkDu = null;
+  $('modal').classList.remove('vcpad');
+}
+setInterval(() => {
+  if (!link) return;
+  const mm = modalMode();
+  const lobby = mm === 'duelchat' || mm === 'duelwait' || mm === 'duelres';
+  // düello bitti ve pencereleri kapandıysa kamerayı da kapat
+  if (linkDu.ended || (duel !== linkDu && mm !== 'duelres' && mm !== 'duelwait')) { dropLink(); return; }
+  link.layout(lobby ? 'lobby' : 'run');
+  $('modal').classList.toggle('vcpad', lobby);
+}, 200);
+
 function startChat(id, oppId, oppName) {
-  duel = { id, opp: oppId, oppName, goAt: 0, phase: 'chat', sent: false, since: 0, ended: false };
+  dropLink();
+  duel = { id, opp: oppId, oppName, goAt: 0, phase: 'chat', sent: false, since: 0, ended: false, myReady: 0, oppReady: 0 };
   openModal(
     '<h2>DÜELLO · ' + escHtml(oppName) + '</h2>' +
-    '<p>YARIŞ BAŞLAMAYA <b id="dcT" style="color:#ffd23f;font-size:3.4cqh">15</b> SANİYE<br>EN ÇOK METREYİ YAPAN KAZANIR</p>' +
+    '<p id="dcInfo">İKİNİZ DE HAZIR VERİNCE YARIŞ BAŞLAR<br>EN ÇOK METREYİ YAPAN KAZANIR</p>' +
+    '<button class="b b1" id="dcReady" style="font-size:3.6cqh;flex:none">HAZIRIM</button>' +
     '<div class="dclog" id="dcLog"></div>' +
     '<input id="dcIn" maxlength="120" autocomplete="off" placeholder="MESAJ YAZ…">' +
     '<button class="b b2" id="dcSend" style="height:5.2cqh;font-size:2.2cqh">GÖNDER</button>' +
@@ -6355,17 +6374,62 @@ function startChat(id, oppId, oppName) {
   );
   $('mp').dataset.mode = 'duelchat';
   const du = duel;
-  const log = $('dcLog'), inp = $('dcIn');
+  const inp = $('dcIn');
+  const say = t => rpc('duel_say', Object.assign(au(), { p_duel: du.id, p_text: t }));
+
+  const info = () => {
+    const el = $('dcInfo');
+    if (!el || modalMode() !== 'duelchat') return;
+    if (du.goAt) el.innerHTML = '<b style="color:#7dff8a;font-size:3.4cqh">BAŞLIYOR: ' + Math.max(1, Math.ceil((du.goAt - srvNow()) / 1000)) + '</b>';
+    else if (du.myReady) el.innerHTML = 'SEN HAZIRSIN ✓<br>RAKİP BEKLENİYOR…';
+    else if (du.oppReady) el.innerHTML = '<b style="color:#7dff8a">RAKİP HAZIR!</b><br>SIRA SENDE';
+  };
+  // iki taraf da aynı iki zamanı bildiği için aynı anda başlar
+  const checkStart = () => {
+    if (du.myReady && du.oppReady && !du.goAt) du.goAt = Math.max(du.myReady, du.oppReady) + 2000;
+    info();
+  };
+  const onOppReady = at => {
+    if (du.oppReady || !(at > 0)) return;
+    du.oppReady = at; SFX.effect('ui'); checkStart();
+  };
+
+  link = window.DuelLink({ offerer: playerId() < oppId, oppName, onReady: onOppReady });
+  linkDu = du;
+  const myLink = link;
+
+  // görüntülü konuşma yalnızca arkadaşlar arasında
+  rpc('friends_list', au()).then(list => {
+    myLink.setAllowed(list.some(p => p.id === oppId && p.rel !== 'sent' && p.rel !== 'received'));
+  }).catch(() => myLink.setAllowed(false));
+
+  // oda adı: iki oyuncunun düello sohbetinden paylaştığı gizli anahtarlar
+  const myKey = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
+  const sendKey = () => say('§K:' + myKey).catch(() => { if (duel === du && du.phase === 'chat') setTimeout(sendKey, 1500); });
+  sendKey();
+
+  $('dcReady').onclick = () => {
+    if (du.myReady) return;
+    du.myReady = Math.round(srvNow());
+    $('dcReady').disabled = true;
+    $('dcReady').textContent = 'HAZIR ✓';
+    SFX.effect('ui');
+    myLink.setReady(du.myReady);
+    const push = n => say('§H:' + du.myReady).catch(() => { if (n > 0 && duel === du && du.phase === 'chat') setTimeout(() => push(n - 1), 1000); });
+    push(3);
+    checkStart();
+  };
   const send = async () => {
     const t = inp.value.trim();
-    if (!t) return;
+    if (!t || t[0] === '§') return;
     inp.value = '';
-    try { await rpc('duel_say', Object.assign(au(), { p_duel: du.id, p_text: t })); poll(); } catch (e) {}
+    try { await say(t); poll(); } catch (e) {}
   };
   $('dcSend').onclick = send;
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
   $('dcQuit').onclick = async () => {
     du.ended = true; duel = null;
+    dropLink();
     closeModal();
     try { await rpc('duel_cancel', Object.assign(au(), { p_duel: du.id })); } catch (e) {}
   };
@@ -6376,17 +6440,22 @@ function startChat(id, oppId, oppName) {
     try {
       const s = await rpc('duel_state', Object.assign(au(), { p_duel: du.id, p_since: du.since }));
       SBX.off = s.now - Date.now();
-      if (s.go_at) du.goAt = s.go_at;
       if (s.status === 'cancelled' || s.status === 'declined') {
-        if (duel === du) { duel = null; du.ended = true; openModal('<h2>DÜELLO İPTAL</h2><p>Rakip vazgeçti.</p><button class="b b2" id="cl">TAMAM</button>'); $('cl').onclick = closeModal; }
+        if (duel === du) { duel = null; du.ended = true; dropLink(); openModal('<h2>DÜELLO İPTAL</h2><p>Rakip vazgeçti.</p><button class="b b2" id="cl">TAMAM</button>'); $('cl').onclick = closeModal; }
         busy = false; return;
       }
       for (const m of s.msgs || []) {
         du.since = Math.max(du.since, m.id);
+        const body = String(m.body);
+        if (body[0] === '§') {
+          if (!m.mine && body.indexOf('§K:') === 0) myLink.setRoom('duel-' + [myKey, body.slice(3)].sort().join(''));
+          if (!m.mine && body.indexOf('§H:') === 0) onOppReady(Number(body.slice(3)));
+          continue;
+        }
         if (!$('dcLog')) break;
         const d = document.createElement('div');
         d.className = 'dcmsg' + (m.mine ? ' mine' : '');
-        d.innerHTML = '<b>' + escHtml(m.mine ? 'SEN' : m.name) + ':</b> ' + escHtml(m.body);
+        d.innerHTML = '<b>' + escHtml(m.mine ? 'SEN' : m.name) + ':</b> ' + escHtml(body);
         $('dcLog').appendChild(d);
         $('dcLog').scrollTop = 99999;
       }
@@ -6396,8 +6465,7 @@ function startChat(id, oppId, oppName) {
   const tick = setInterval(() => {
     if (duel !== du || du.phase !== 'chat') { clearInterval(tick); return; }
     if (du.goAt) {
-      const left = Math.ceil((du.goAt - srvNow()) / 1000);
-      if ($('dcT')) $('dcT').textContent = Math.max(0, left);
+      info();
       if (srvNow() >= du.goAt) { clearInterval(tick); startDuelRun(); return; }
     }
     if (Date.now() - (du.lastPoll || 0) > 900) { du.lastPoll = Date.now(); poll(); }
