@@ -200,3 +200,24 @@ body.mode-board #hud.on ~ #touch{display:flex}
 #onToast{font-size:2.6cqh;letter-spacing:.1cqh}
 .row.admin.elo .abtns{flex-wrap:wrap}
 .row.admin.elo .abtn{flex:1 1 22%}
+
+/* ---------- görüntülü konuşma ---------- */
+#vc{position:absolute;z-index:50;display:flex;flex-wrap:wrap;justify-content:center;gap:1cqh 2cqw;pointer-events:none;font-weight:900;color:#fff}
+#vc .vtile{position:relative;background:#0a1430;border:.3cqh solid #6488ff;border-radius:2cqh;overflow:hidden;display:flex;align-items:center;justify-content:center}
+#vc video{width:100%;height:100%;object-fit:cover}
+#vc .vl{transform:scaleX(-1)}
+#vc small{position:absolute;left:1.5cqw;bottom:.5cqh;font-size:1.5cqh;text-shadow:0 0 .6cqh #000}
+#vc .vwait{position:absolute;padding:1cqw;text-align:center;font-size:1.6cqh;color:#9fb3e0}
+#vc button{pointer-events:auto;cursor:pointer;font-family:inherit;font-weight:900;color:#fff;background:#16265e;border:.25cqh solid #7dff8a;border-radius:99px;font-size:1.9cqh;padding:.7cqh 3cqw}
+#vc [hidden]{display:none}
+#vc.lobby{left:0;right:0;top:1.5cqh}
+#vc.lobby .vtile{width:43cqw;height:18cqh}
+#vc.lobby .vbtns{width:100%;display:flex;justify-content:center;gap:2cqw;min-height:4cqh}
+#vc.run{left:3cqw;top:23cqh;flex-direction:column;flex-wrap:nowrap;align-items:flex-start;gap:.8cqh}
+#vc.run .vtile{width:21cqw;height:11cqh;opacity:.92}
+#vc.run .vwait{display:none}
+#vc.run .vbtns{display:flex;flex-direction:column;align-items:flex-start;gap:.6cqh}
+#vc.run button{font-size:1.4cqh;padding:.5cqh 1.6cqw}
+.modal.vcpad{padding-top:26cqh}
+.modal.vcpad .panel{max-height:100%}
+.modal.vcpad .dclog{flex:none;height:12cqh}
