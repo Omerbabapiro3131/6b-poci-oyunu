@@ -121,6 +121,9 @@ body.mode-board #hud.on ~ #touch{display:flex}
 .modal{position:absolute;inset:0;z-index:40;background:rgba(3,6,15,.74);display:none;align-items:center;justify-content:center;padding:6cqw}
 .modal.on{display:flex}
 .panel{width:90%;max-height:80%;overflow:auto;background:linear-gradient(#14203f,#091022);border:.35cqh solid #3d5aa8;border-radius:4cqh;padding:3.6cqh 4cqw;display:flex;flex-direction:column;align-items:center;gap:2.2cqh;color:#fff;box-shadow:0 3cqh 8cqh rgba(0,0,0,.65)}
+.settings-dev{width:100%;display:flex;flex-direction:column;align-items:center;gap:1cqh;padding:1.5cqh 2cqw;border:.2cqh solid rgba(255,210,63,.4);border-radius:2cqh;background:rgba(255,210,63,.06)}
+.settings-dev h3{margin:0;color:#ffd23f;font-size:2.7cqh;letter-spacing:.12em}
+.settings-dev p{font-size:1.8cqh!important;color:#b9c7e8!important}
 .panel h2{margin:0 0 .6cqh;font-size:4.2cqh;color:#ffd23f;letter-spacing:.04em}
 .panel p{font-size:2.4cqh;color:#9fb3e0;text-align:center;line-height:1.5;margin:0}
 .panel .b1,.panel .b2{width:70cqw;flex:none}
@@ -346,3 +349,4 @@ button:focus-visible {
     transition-duration: .01ms !important;
   }
 }
+
