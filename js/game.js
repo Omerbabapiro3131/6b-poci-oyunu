@@ -5835,7 +5835,7 @@ $('testBoss').onclick = e => {
 
 $('setBtn').onclick = () => {
   const draw = () => {
-    openModal('<h2>AYARLAR</h2><button class="b b2" id="snd">SES: ' + (soundOn ? 'AÇIK' : 'KAPALI') + '</button><button class="b b2" id="modeSet">MOD: ' + MODE_LABEL[playMode] + '</button><button class="b b2" id="testSet">TEST MODU: ' + (testMode ? 'AÇIK' : 'KAPALI') + '</button><button class="b b2" id="ntSet">AKTİF BİLDİRİMİ: ' + NOTIF_TXT[notifMode()] + '</button><button class="b b2" id="admBtn">YÖNETİCİ MODU</button><button class="b b2" id="cl">KAPAT</button>');
+    openModal('<h2>AYARLAR</h2><button class="b b2" id="snd">SES: ' + (soundOn ? 'AÇIK' : 'KAPALI') + '</button><button class="b b2" id="modeSet">MOD: ' + MODE_LABEL[playMode] + '</button><button class="b b2" id="testSet">TEST MODU: ' + (testMode ? 'AÇIK' : 'KAPALI') + '</button><button class="b b2" id="ntSet">AKTİF BİLDİRİMİ: ' + NOTIF_TXT[notifMode()] + '</button><div class="settings-dev"><h3>GELİŞTİRME</h3><p>Blender modelleriyle 3D koşuyu aç veya kapat.</p><button class="b b2" id="view3dToggle">3D KOŞU: KAPALI</button></div><button class="b b2" id="admBtn">YÖNETİCİ MODU</button><button class="b b2" id="cl">KAPAT</button>');
     $('snd').onclick = () => {
       soundOn = !soundOn;
       store.set('sound', soundOn);
@@ -6620,3 +6620,4 @@ setInterval(notifPoll, 8000);
 $('onBtn').onclick = () => { SFX.effect('ui'); openOnline(); };
 
 })();
+
