@@ -7,10 +7,6 @@
   let enabled=false;
   try{enabled=localStorage.getItem(prefKey)==='1';}catch(_){}
 
-  const viewButton=document.createElement('button');
-  viewButton.id='view3dToggle';viewButton.className='mode-chip';viewButton.type='button';
-  const modeChip=document.getElementById('modeChip');
-  if(modeChip)modeChip.insertAdjacentElement('afterend',viewButton);
   const playerCanvas=document.createElement('canvas');playerCanvas.id='poci3dCanvas';
   const uiStyle=document.createElement('style');
   uiStyle.textContent=`
@@ -41,8 +37,10 @@
   let THREE=null,GLTFLoader=null,renderer=null,scene=null,camera=null,runner=null,mixer=null,runAction=null;
   let hallSegments=[],props={},readyPromise=null,state=null,phase=0,last=performance.now(),pointer=null;
   const card=document.getElementById('poci3dCard'),panel=document.getElementById('p3panel');
-  function updateButton(){viewButton.textContent=enabled?'GÖRÜNÜM: 3D ✓':'GÖRÜNÜM: 2D';viewButton.classList.toggle('view3d-on',enabled);}
+  function updateButton(){const button=document.getElementById('view3dToggle');if(!button)return;const label=enabled?'3D KOŞU: AÇIK':'3D KOŞU: KAPALI';if(button.textContent!==label)button.textContent=label;button.classList.toggle('view3d-on',enabled);}
   updateButton();
+  const settingsObserver=new MutationObserver(updateButton);
+  settingsObserver.observe(document.body,{childList:true,subtree:true});
 
   async function ensureAssets(){
     if(readyPromise)return readyPromise;
@@ -87,9 +85,9 @@
 
   async function selectView(){
     enabled=!enabled;try{localStorage.setItem(prefKey,enabled?'1':'0');}catch(_){}updateButton();
-    if(enabled){try{viewButton.textContent='3D MODELLER YÜKLENİYOR…';await ensureAssets();updateButton();}catch(_){enabled=false;updateButton();showCard('3D AÇILAMADI','Model dosyaları yüklenemedi. İnternet bağlantısını kontrol et.',[{id:'home',label:'ANA MENÜ'}]);wrap.classList.add('poci3d-running');}}
+    if(enabled){const button=document.getElementById('view3dToggle');if(button){button.disabled=true;button.textContent='3D MODELLER YÜKLENİYOR…';}try{await ensureAssets();}catch(_){enabled=false;try{localStorage.setItem(prefKey,'0');}catch(__){}showCard('3D AÇILAMADI','Model dosyaları yüklenemedi. İnternet bağlantısını kontrol et.',[{id:'home',label:'ANA MENÜ'}]);wrap.classList.add('poci3d-running');}finally{const current=document.getElementById('view3dToggle');if(current)current.disabled=false;updateButton();}}
   }
-  viewButton.addEventListener('click',selectView);
+  document.addEventListener('click',e=>{const button=e.target.closest?.('#view3dToggle');if(!button)return;e.preventDefault();e.stopImmediatePropagation();selectView();},true);
 
   function showCard(title,body,buttons){panel.innerHTML=`<h2>${title}</h2><p>${body}</p>`+buttons.map((b,i)=>`<button class="${i?'secondary':''}" data-card="${b.id}">${b.label}</button>`).join('');card.hidden=false;panel.querySelectorAll('[data-card]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.card==='resume'){state.paused=false;card.hidden=true;}else if(b.dataset.card==='restart')start();else home();}));}
   function syncHud(){const d=Math.floor(state.distance);document.getElementById('p3distance').textContent=d+' m';document.getElementById('p3coins').textContent=state.coins;const dist=document.getElementById('dist'),cn=document.getElementById('cn');if(dist)dist.textContent=d+' m';if(cn)cn.textContent=state.coins;}
@@ -120,3 +118,4 @@
   function intercept(id,fn){const el=document.getElementById(id);if(el)el.addEventListener('click',e=>{if(!enabled)return;e.preventDefault();e.stopImmediatePropagation();fn();},true);}
   intercept('play',start);intercept('again',start);intercept('home',home);intercept('pause',()=>{if(!state||state.dead)return;state.paused=true;showCard('DURAKLATILDI','Biraz soluklan.',[{id:'resume',label:'DEVAM'},{id:'home',label:'ANA MENÜ'}]);});
 })();
+
