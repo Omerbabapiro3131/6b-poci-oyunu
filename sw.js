@@ -1,4 +1,4 @@
-const CACHE = 'sixb-run-v62';
+const CACHE = 'sixb-run-v63';
 
 const CORE = [
   './index.html',
@@ -118,3 +118,4 @@ self.addEventListener('fetch', e => {
     }
   })());
 });
+
