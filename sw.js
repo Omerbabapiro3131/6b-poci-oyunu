@@ -1,4 +1,4 @@
-const CACHE = 'sixb-run-v61';
+const CACHE = 'sixb-run-v62';
 
 const CORE = [
   './index.html',
@@ -10,6 +10,12 @@ const CORE = [
   './js/audio.js',
   './js/game.js',
   './js/3d.js',
+  './assets/models/runner.glb',
+  './assets/models/school_hall.glb',
+  './assets/models/school_props.glb',
+  'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js',
+  'https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/loaders/GLTFLoader.js',
+  'https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/utils/BufferGeometryUtils.js',
   './js/vc.js',
   './assets/audio/infaz-jumpscare.mp3',
   './assets/img/duran.png',
@@ -65,8 +71,20 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  const isThree = url.origin === 'https://cdn.jsdelivr.net' && url.pathname.startsWith('/npm/three@0.187.0/');
+  if (url.origin !== self.location.origin && !isThree) return;
   if (req.headers.has('range')) return;
+
+  if (isThree) {
+    e.respondWith((async () => {
+      const hit = await caches.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      put(req, res.clone());
+      return res;
+    })());
+    return;
+  }
 
   if (req.mode === 'navigate') {
     e.respondWith(
